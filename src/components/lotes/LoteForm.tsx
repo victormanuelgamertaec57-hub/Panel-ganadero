@@ -84,8 +84,13 @@ export const LoteForm: React.FC<LoteFormProps> = ({ editingLote, onClose }) => {
   const handleSubmit = () => {
     if (!isValid) return;
     const base: Omit<Lote, 'id'> = {
-      fecha, nombre_lote: nombre.trim(), descripcion: desc.trim() || undefined,
-      razon_venta: razon, notas: notas.trim() || undefined,
+      fecha,
+      nombre_lote: nombre.trim(),
+      nombreLote: nombre.trim(),
+      descripcion: desc.trim() || undefined,
+      razon_venta: razon,
+      razonVenta: razon,
+      notas: notas.trim() || undefined,
       items, gastos_operativos: gastos, pagos_destino: pagos,
       total_bruto, total_gastos, total_neto,
     };
@@ -157,7 +162,7 @@ export const LoteForm: React.FC<LoteFormProps> = ({ editingLote, onClose }) => {
               </div>
               <div>
                 <label className="form-label">Razón de venta <span className="required">*</span></label>
-                {selectInput(razon, RAZONES_VENTA, v => setRazon(v as RazonVenta))}
+                {selectInput(razon, [...RAZONES_VENTA], v => setRazon(v as RazonVenta))}
               </div>
               <div style={{ gridColumn: '1/-1' }}>
                 <label className="form-label">Descripción del ganado</label>
@@ -204,7 +209,7 @@ export const LoteForm: React.FC<LoteFormProps> = ({ editingLote, onClose }) => {
                         <tr key={it.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                           {td(textInput(it.codigo, v => updateItem(it.id, { codigo: v }), 'NP', { width: 60 }))}
                           {td(textInput(it.descripcion, v => updateItem(it.id, { descripcion: v }), 'Novillo Pesado', { minWidth: 130 }))}
-                          {td(selectInput(it.tipo_animal, TIPOS_ANIMAL, v => updateItem(it.id, { tipo_animal: v as TipoAnimal }), { minWidth: 100 }))}
+                          {td(selectInput(it.tipo_animal, [...TIPOS_ANIMAL], v => updateItem(it.id, { tipo_animal: v as TipoAnimal }), { minWidth: 100 }))}
                           {td(numInput(it.cantidad, v => updateItem(it.id, { cantidad: v }), '0', { width: 60 }))}
                           {td(
                             <select value={it.modalidad} onChange={e => updateItem(it.id, { modalidad: e.target.value as 'por_kilo' | 'por_cabeza' })}

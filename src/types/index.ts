@@ -1,23 +1,109 @@
+// ─── Tab & Date types ─────────────────────────────────────────────────────────
+export type TabId = 'dashboard' | 'lotes' | 'registros' | 'reportes' | 'configuracion'
+export type DateRangePreset = 'today' | 'week' | 'month' | 'year' | 'custom'
+
+export interface DateRange {
+  preset: DateRangePreset
+  from: string
+  to: string
+}
+
+// ─── Toast & Sync ─────────────────────────────────────────────────────────────
+export interface Toast {
+  id: string
+  type: 'success' | 'error' | 'warning' | 'info'
+  message: string
+  duration?: number
+}
+
+export interface SyncState {
+  status: 'idle' | 'syncing' | 'pending' | 'error'
+  lastSync?: string
+  error?: string
+  pendingItems?: number
+}
+
+// ─── VentaAnimal (individual sales — snake_case legacy model) ─────────────────
+export interface VentaAnimal {
+  id: string
+  fecha: string
+  nombre_o_identificador: string
+  tipo_animal: string
+  peso_kg: number
+  modalidad_venta: 'por_kilo' | 'por_cabeza'
+  precio_por_kg?: number
+  precio_por_cabeza?: number
+  valor_total: number
+  razon_venta: string
+  razon_detalle?: string
+  destino_dinero: string
+  destino_detalle?: string
+  notas?: string
+}
+
+// ─── Lote sub-types (new camelCase model) ─────────────────────────────────────
+export interface ItemLote {
+  id: string
+  codigo: string
+  descripcion: string
+  tipo_animal: string
+  cantidad: number
+  modalidad: 'por_kilo' | 'por_cabeza'
+  peso_total_kg?: number
+  precio_por_kg?: number
+  precio_por_cabeza?: number
+  valor_total: number
+}
+
+export interface GastoOperativo {
+  id: string
+  descripcion: string
+  monto: number
+}
+
+export interface PagoDestino {
+  id: string
+  beneficiario: string
+  concepto: string
+  monto: number
+}
+
+export type RazonVenta = string
+export type TipoAnimal = string
+
+// ─── Lote (batch sale — camelCase new model) ──────────────────────────────────
 export interface Lote {
   id: string
   fecha: string
   nombreLote: string
-  comprador: string
-  totalCabezas: number
-  pesoTotalKg: number
-  totalBrutoCOP: number
-  totalGastosCOP: number
-  totalNetoCOP: number
-  saldoSinDistribuirCOP: number
+  comprador?: string
+  totalCabezas?: number
+  pesoTotalKg?: number
+  totalBrutoCOP?: number
+  totalGastosCOP?: number
+  totalNetoCOP?: number
+  saldoSinDistribuirCOP?: number
   razonVenta: string
   observaciones?: string
-  fechaRegistro: string
-  registradoPor: string
-  animales: AnimalLote[]
-  gastos: GastoLote[]
-  distribucion: DistribucionDinero[]
+  fechaRegistro?: string
+  registradoPor?: string
+  animales?: AnimalLote[]
+  gastos?: GastoLote[]
+  distribucion?: DistribucionDinero[]
+  // Legacy component fields (mapped to camelCase equivalents)
+  nombre_lote: string
+  razon_venta: string
+  descripcion?: string
+  notas?: string
+  items: ItemLote[]
+  gastos_operativos: GastoOperativo[]
+  pagos_destino: PagoDestino[]
+  total_bruto: number
+  total_gastos: number
+  total_neto: number
 }
 
+// ─── AnimalLote ───────────────────────────────────────────────────────────────
 export interface AnimalLote {
   id: string
   idLote: string
@@ -48,6 +134,7 @@ export interface DistribucionDinero {
   observaciones?: string
 }
 
+// ─── KPIs & Analytics ─────────────────────────────────────────────────────────
 export interface KPIs {
   totalVentas: number
   totalCabezas: number
@@ -110,3 +197,27 @@ export interface ResumenFinanciero {
   totalDistribuido: number
   saldoPendiente: number
 }
+
+// ─── Google Sheets ────────────────────────────────────────────────────────────
+export interface GoogleSheetsConfig {
+  spreadsheetId: string
+  connected: boolean
+  sheetName?: string
+  spreadsheetName?: string
+  lastSync?: string
+  accessToken?: string
+  tokenExpiry?: number
+}
+
+// ─── VentaTable types ─────────────────────────────────────────────────────────
+export type SortField = keyof VentaAnimal
+export type SortDirection = 'asc' | 'desc'
+
+export interface TableFilters {
+  search: string
+  tipo_animal: string
+  razon_venta: string
+  destino_dinero: string
+}
+
+export type DestinoDinero = string

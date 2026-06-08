@@ -178,6 +178,7 @@ export const SAMPLE_LOTES: Lote[] = [
       id: generateId(),
       fecha: makeDate(15),
       nombre_lote: 'Remate Montería — Enero',
+      nombreLote: 'Remate Montería — Enero',
       descripcion: 'Lote de novillos gordos y hembras de descarte. Remate oficial en la Subasta Ganadera de Montería.',
       items,
       gastos_operativos: gastos,
@@ -186,6 +187,7 @@ export const SAMPLE_LOTES: Lote[] = [
       total_gastos,
       total_neto,
       razon_venta: 'Remate',
+      razonVenta: 'Remate',
       notas: 'El mejor lote del trimestre. Precio promedio por encima del mercado.',
     } satisfies Lote;
   })(),
@@ -230,6 +232,7 @@ export const SAMPLE_LOTES: Lote[] = [
       id: generateId(),
       fecha: makeDate(45),
       nombre_lote: 'Frigorífico Nacional — Febrero',
+      nombreLote: 'Frigorífico Nacional — Febrero',
       descripcion: 'Venta directa a frigorífico. Novillos de alta calidad seleccionados durante 8 meses de ceba intensiva.',
       items,
       gastos_operativos: gastos,
@@ -238,6 +241,7 @@ export const SAMPLE_LOTES: Lote[] = [
       total_gastos,
       total_neto,
       razon_venta: 'Planificada',
+      razonVenta: 'Planificada',
       notas: 'Contrato previo con el frigorífico. Precio fijo negociado a $9,000/kg.',
     } satisfies Lote;
   })(),
@@ -292,6 +296,7 @@ export const SAMPLE_LOTES: Lote[] = [
       id: generateId(),
       fecha: makeDate(80),
       nombre_lote: 'Venta Urgente — Noviembre',
+      nombreLote: 'Venta Urgente — Noviembre',
       descripcion: 'Lote de hembras y terneros vendidos por necesidad de liquidez inmediata.',
       items,
       gastos_operativos: gastos,
@@ -300,6 +305,7 @@ export const SAMPLE_LOTES: Lote[] = [
       total_gastos,
       total_neto,
       razon_venta: 'Liquidez',
+      razonVenta: 'Liquidez',
       notas: 'Precio por debajo del óptimo por urgencia. Comprador local de confianza.',
     } satisfies Lote;
   })(),
