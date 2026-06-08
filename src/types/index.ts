@@ -1,5 +1,5 @@
 // ─── Tab & Date types ─────────────────────────────────────────────────────────
-export type TabId = 'dashboard' | 'lotes' | 'registros' | 'reportes' | 'configuracion'
+export type TabId = 'dashboard' | 'lotes' | 'registros' | 'reportes' | 'configuracion' | 'importar'
 export type DateRangePreset = 'today' | 'week' | 'month' | 'year' | 'custom'
 
 export interface DateRange {
@@ -221,3 +221,67 @@ export interface TableFilters {
 }
 
 export type DestinoDinero = string
+
+// ─── Excel Import types ───────────────────────────────────────────────────────
+export interface RawAnimal {
+  categoriaAnimal: string
+  cantidadCabezas: number | 'PENDIENTE'
+  pesoTotalKg: number | 'PENDIENTE'
+  modalidadPrecio: 'por_kg' | 'por_cabeza'
+  precioPorKg?: number | 'PENDIENTE'
+  precioPorCabeza?: number | 'PENDIENTE'
+  subtotalCOP: number | 'PENDIENTE'
+  _filaExcel?: number
+}
+
+export interface RawGasto {
+  concepto: string
+  valorCOP: number | 'PENDIENTE'
+  observaciones?: string
+  _filaExcel?: number
+}
+
+export interface RawDistribucion {
+  beneficiario: string
+  concepto: string
+  valorCOP: number | 'PENDIENTE'
+  fechaPago: string
+  observaciones?: string
+  _filaExcel?: number
+}
+
+export interface RawLote {
+  fecha: string
+  nombreLote: string
+  comprador?: string
+  razonVenta: string
+  observaciones?: string
+  animales: RawAnimal[]
+  gastos: RawGasto[]
+  distribucion: RawDistribucion[]
+  _filaExcel?: number
+  _advertencias?: string[]
+}
+
+export interface DatosImportacion {
+  lotes: RawLote[]
+  hojaVentas: string
+  hojaGastos: string
+  hojaDistribucion: string
+  totalFilas: number
+  advertencias: string[]
+}
+
+export interface ErrorImportacion {
+  fila: number
+  campo: string
+  mensaje: string
+  valorOriginal: string
+}
+
+export interface ValidationResult {
+  valido: boolean
+  errores: string[]
+  advertencias: string[]
+  erroresDetallados: ErrorImportacion[]
+}

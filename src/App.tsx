@@ -10,6 +10,7 @@ import { VentaTable } from './components/ventas/VentaTable';
 import { VentaForm } from './components/ventas/VentaForm';
 import { Reportes } from './components/layout/Reportes';
 import { Configuracion } from './components/layout/Configuracion';
+import { ImportadorExcel } from './components/ImportadorExcel';
 import { ToastContainer } from './components/ui/Toast';
 import type { TabId, VentaAnimal, Lote } from './types';
 import { useApp } from './context';
@@ -91,6 +92,13 @@ const Dashboard: React.FC = () => {
         {activeTab === 'reportes' && (
           <section className="animate-fade-in">
             <Reportes />
+          </section>
+        )}
+
+        {/* ── IMPORTAR ── */}
+        {activeTab === 'importar' && (
+          <section className="animate-fade-in">
+            <ImportadorExcel />
           </section>
         )}
 

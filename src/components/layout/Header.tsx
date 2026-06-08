@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlusCircle, RefreshCw, Wifi, WifiOff, Clock, LayoutDashboard, Package, ClipboardList, BarChart2, Settings } from 'lucide-react';
+import { PlusCircle, RefreshCw, Wifi, WifiOff, Clock, LayoutDashboard, Package, ClipboardList, BarChart2, Settings, Upload } from 'lucide-react';
 import type { TabId } from '../../types';
 import { useApp } from '../../context';
 import { formatRelativeTime, todayISO } from '../../utils/formatters';
@@ -26,6 +26,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'lotes',         label: 'Lotes',      icon: <Package size={18} /> },
   { id: 'registros',     label: 'Registros',  icon: <ClipboardList size={18} /> },
   { id: 'reportes',      label: 'Reportes',   icon: <BarChart2 size={18} /> },
+  { id: 'importar',      label: 'Importar',   icon: <Upload size={18} /> },
   { id: 'configuracion', label: 'Config',     icon: <Settings size={18} /> },
 ];
 
