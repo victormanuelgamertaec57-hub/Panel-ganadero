@@ -1,0 +1,50 @@
+# GanApp — Reglas Globales para todos los agentes
+
+## PROYECTO
+- Nombre: GanApp (Panel Ganadero)
+- Ruta: /Users/victorhoyos/.gemini/antigravity/Scratch/panel-ganadero
+- Stack: React 19 + TypeScript + Vite + Tailwind 4 + Recharts
+- Deploy: Netlify (auto-deploy desde GitHub)
+
+## REGLAS DE CÓDIGO
+- TypeScript estricto en todos los archivos — cero any implícitos
+- Cada componente en su propio archivo
+- Si un archivo supera 300 líneas, divídelo en subcomponentes
+- Importa tipos siempre desde src/types/index.ts
+- Importa constantes siempre desde src/constants/index.ts
+- Todos los mensajes de error al usuario en español
+- Formato de moneda: pesos colombianos COP con separadores de miles
+
+## REGLAS DE GIT
+- Antes de modificar cualquier cosa: git add -A && git commit
+- Al terminar cada archivo: git add -A && git commit con mensaje descriptivo
+- Nunca hacer git push sin confirmar con el usuario primero
+
+## REGLAS DE DATOS
+- CERO localStorage para datos de la app
+- Todos los datos viven en Google Sheets API v4
+- localStorage solo para: token OAuth, nombre de usuario, caché temporal
+- Caché temporal máximo 10 minutos
+
+## CATEGORÍAS DE ANIMALES (nombres completos, nunca abreviaciones)
+- Novillo Pesado, Novillo Caído, Novillo Levante
+- Hembra Buena, Hembra Regular, Hembra de Descarte
+- Macho Cebú, Hembra Brahman, Toro Reproductor
+
+## DESTINOS DEL DINERO (nombres completos)
+- Pago de Deudas
+- Veterinario e Insumos
+- Pago a Mayordomos y Administradores de Finca
+- Reinversión en Ganado
+- Mantenimiento de Finca
+- Distribución entre Socios
+
+## DISEÑO VISUAL
+- NO tocar colores, fonts ni glassmorphism existentes
+- Paleta: #0D0F0E (fondo), #C9A96E (dorado), #4A7C59 (verde)
+- El diseño lo maneja Claude Code al final — los agentes solo hacen lógica
+
+## AL TERMINAR CADA TAREA
+- Correr: npm run build para verificar cero errores
+- Reportar: lista de archivos creados/modificados
+- Confirmar: git commit realizado
