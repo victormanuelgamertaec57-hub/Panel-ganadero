@@ -1,12 +1,32 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { VentaAnimal, Lote, DateRange, DateRangePreset, Toast, SyncState } from './types';
-import { initializeData, initializeLotes, saveVentas, saveLotes } from './data';
+import { SAMPLE_LOTES } from './data';
 import { todayISO, startOfWeek, startOfMonth, startOfYear, subDays, generateId } from './utils/formatters';
 import { filterByDateRange, filterLotesByDateRange } from './utils/calculations';
-import { useGoogleSheets } from './hooks/useGoogleSheets';
+import { useGoogleSheets, type EstadoConexion } from './hooks/useGoogleSheets';
+import { sheetsDB } from './services/googleSheetsDB';
+import { cache } from './services/cache';
+
+// ─── LocalStorage cache keys (ONLY for offline fallback, NOT source of truth) ─
+
+const CACHE_LOTES_KEY = 'ganapp_lotes_cache';
+const CACHE_VENTAS_KEY = 'ganapp_ventas_cache';
+
+const cacheToLocalStorage = (key: string, data: unknown) => {
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* quota exceeded */ }
+};
+
+const loadFromLocalStorage = <T,>(key: string): T | null => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) as T : null;
+  } catch { return null; }
+};
+
+// ─── Context type ─────────────────────────────────────────────────────────────
 
 interface AppContextValue {
-  // Ventas
+  // Ventas (legacy individual sales)
   ventas: VentaAnimal[];
   addVenta: (v: Omit<VentaAnimal, 'id'>) => void;
   updateVenta: (v: VentaAnimal) => void;
@@ -19,18 +39,25 @@ interface AppContextValue {
   updateLote: (l: Lote) => void;
   deleteLote: (id: string) => void;
   filteredLotes: Lote[];
+  refreshLotes: () => Promise<void>;
 
   // Date range
   dateRange: DateRange;
   setDateRangePreset: (preset: DateRangePreset) => void;
   setCustomDateRange: (from: string, to: string) => void;
 
-  // Google Sheets
+  // Google Sheets connection
   sheetsConfig: ReturnType<typeof useGoogleSheets>['config'];
   sync: SyncState;
   connectSheets: (spreadsheetId: string) => Promise<void>;
   disconnectSheets: () => void;
   triggerSync: () => void;
+
+  // Connection state
+  estado: EstadoConexion;
+  isOffline: boolean;
+  isLoading: boolean;
+  sheetsError: string | undefined;
 
   // Toasts
   toasts: Toast[];
@@ -55,15 +82,80 @@ const buildDateRange = (preset: DateRangePreset, customFrom?: string, customTo?:
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [ventas, setVentas] = useState<VentaAnimal[]>([]);
   const [lotes, setLotes]   = useState<Lote[]>([]);
-  const [dateRange, setDateRange] = useState<DateRange>(buildDateRange('month'));
+  const [dateRange, setDateRange] = useState<DateRange>(buildDateRange('year'));
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   const sheets = useGoogleSheets();
+  const loadedRef = useRef(false);
+
+  // ─── Load data on mount ─────────────────────────────────────────────────────
+  // Strategy:
+  // 1. If connected to Sheets → load from sheetsDB (with cache)
+  // 2. If offline or not connected → load from localStorage cache
+  // 3. If no cached data → seed with SAMPLE_LOTES
 
   useEffect(() => {
-    setVentas(initializeData());
-    setLotes(initializeLotes());
+    if (loadedRef.current) return;
+    loadedRef.current = true;
+
+    const loadData = async () => {
+      // Try loading from Sheets if configured
+      if (sheetsDB.isConfigured() && sheets.estado === 'conectado') {
+        try {
+          const lotesFromSheets = await sheetsDB.getLotes();
+          setLotes(lotesFromSheets);
+          cacheToLocalStorage(CACHE_LOTES_KEY, lotesFromSheets);
+          setDataLoaded(true);
+          return;
+        } catch (err) {
+          console.warn('Error loading from Sheets, falling back to cache:', err);
+        }
+      }
+
+      // Fallback: load from localStorage cache
+      const cachedLotes = loadFromLocalStorage<Lote[]>(CACHE_LOTES_KEY);
+      const cachedVentas = loadFromLocalStorage<VentaAnimal[]>(CACHE_VENTAS_KEY);
+
+      if (cachedLotes && cachedLotes.length > 0) {
+        setLotes(cachedLotes);
+      } else {
+        // Seed with sample data for first-time use
+        setLotes(SAMPLE_LOTES);
+        cacheToLocalStorage(CACHE_LOTES_KEY, SAMPLE_LOTES);
+      }
+
+      if (cachedVentas) {
+        setVentas(cachedVentas);
+      }
+
+      setDataLoaded(true);
+    };
+
+    loadData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ─── Reload data when connection state changes to 'conectado' ───────────────
+
+  useEffect(() => {
+    if (!dataLoaded) return;
+    if (sheets.estado !== 'conectado' || !sheetsDB.isConfigured()) return;
+
+    const reloadFromSheets = async () => {
+      try {
+        cache.invalidateAll();
+        const lotesFromSheets = await sheetsDB.getLotes();
+        setLotes(lotesFromSheets);
+        cacheToLocalStorage(CACHE_LOTES_KEY, lotesFromSheets);
+      } catch (err) {
+        console.warn('Error reloading from Sheets:', err);
+      }
+    };
+
+    reloadFromSheets();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheets.estado]);
 
   // ─── Toast helpers ────────────────────────────────────────────────────────────
 
@@ -76,71 +168,151 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  // ─── Ventas CRUD ─────────────────────────────────────────────────────────────
+  // ─── Refresh lotes from Sheets ──────────────────────────────────────────────
+
+  const refreshLotes = useCallback(async () => {
+    if (!sheetsDB.isConfigured()) return;
+    try {
+      cache.invalidateAll();
+      const fresh = await sheetsDB.getLotes();
+      setLotes(fresh);
+      cacheToLocalStorage(CACHE_LOTES_KEY, fresh);
+    } catch (err) {
+      console.warn('Error refreshing lotes:', err);
+    }
+  }, []);
+
+  // ─── Ventas CRUD (legacy — uses localStorage cache only) ────────────────────
 
   const addVenta = useCallback((v: Omit<VentaAnimal, 'id'>) => {
     const newVenta: VentaAnimal = { ...v, id: generateId() };
     setVentas(prev => {
       const updated = [newVenta, ...prev];
-      saveVentas(updated);
+      cacheToLocalStorage(CACHE_VENTAS_KEY, updated);
       return updated;
     });
     addToast('success', 'Venta registrada correctamente');
-    sheets.triggerSync([...ventas, newVenta], lotes);
-  }, [ventas, lotes, sheets, addToast]);
+  }, [addToast]);
 
   const updateVenta = useCallback((v: VentaAnimal) => {
     setVentas(prev => {
       const updated = prev.map(x => x.id === v.id ? v : x);
-      saveVentas(updated);
-      sheets.triggerSync(updated, lotes);
+      cacheToLocalStorage(CACHE_VENTAS_KEY, updated);
       return updated;
     });
     addToast('success', 'Venta actualizada');
-  }, [lotes, sheets, addToast]);
+  }, [addToast]);
 
   const deleteVenta = useCallback((id: string) => {
     setVentas(prev => {
       const updated = prev.filter(x => x.id !== id);
-      saveVentas(updated);
-      sheets.triggerSync(updated, lotes);
+      cacheToLocalStorage(CACHE_VENTAS_KEY, updated);
       return updated;
     });
     addToast('info', 'Venta eliminada');
-  }, [lotes, sheets, addToast]);
+  }, [addToast]);
 
-  // ─── Lotes CRUD ──────────────────────────────────────────────────────────────
+  // ─── Lotes CRUD (writes to Google Sheets first, updates state after) ────────
 
-  const addLote = useCallback((l: Omit<Lote, 'id'>) => {
-    const newLote: Lote = { ...l, id: generateId() };
-    setLotes(prev => {
-      const updated = [newLote, ...prev];
-      saveLotes(updated);
-      sheets.triggerSync(ventas, updated);
-      return updated;
-    });
-    addToast('success', 'Lote guardado correctamente');
-  }, [ventas, sheets, addToast]);
+  const addLote = useCallback(async (l: Omit<Lote, 'id'>) => {
+    if (sheets.isOffline) {
+      addToast('warning', 'Modo offline: no se puede crear un lote sin conexión');
+      return;
+    }
 
-  const updateLote = useCallback((l: Lote) => {
-    setLotes(prev => {
-      const updated = prev.map(x => x.id === l.id ? l : x);
-      saveLotes(updated);
-      sheets.triggerSync(ventas, updated);
-      return updated;
-    });
-    addToast('success', 'Lote actualizado');
-  }, [ventas, sheets, addToast]);
+    try {
+      if (sheetsDB.isConfigured() && sheets.estado === 'conectado') {
+        // Write to Sheets first (source of truth)
+        const created = await sheetsDB.createLote(l);
+        setLotes(prev => {
+          const updated = [created, ...prev];
+          cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+          return updated;
+        });
+        addToast('success', 'Lote guardado en Google Sheets ✓');
+      } else {
+        // Fallback: save locally only
+        const newLote: Lote = { ...l, id: generateId() } as Lote;
+        setLotes(prev => {
+          const updated = [newLote, ...prev];
+          cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+          return updated;
+        });
+        addToast('warning', 'Lote guardado localmente (sin conexión a Sheets)');
+      }
+    } catch (err) {
+      console.error('Error creating lote:', err);
+      // Save locally as fallback
+      const newLote: Lote = { ...l, id: generateId() } as Lote;
+      setLotes(prev => {
+        const updated = [newLote, ...prev];
+        cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+        return updated;
+      });
+      addToast('error', `Error al guardar en Sheets: ${String(err)}. Guardado localmente.`);
+    }
+  }, [sheets.isOffline, sheets.estado, addToast]);
 
-  const deleteLote = useCallback((id: string) => {
-    setLotes(prev => {
-      const updated = prev.filter(x => x.id !== id);
-      saveLotes(updated);
-      sheets.triggerSync(ventas, updated);
-      return updated;
-    });
-    addToast('info', 'Lote eliminado');
-  }, [ventas, sheets, addToast]);
+  const updateLote = useCallback(async (l: Lote) => {
+    if (sheets.isOffline) {
+      addToast('warning', 'Modo offline: no se puede actualizar sin conexión');
+      return;
+    }
+
+    try {
+      if (sheetsDB.isConfigured() && sheets.estado === 'conectado') {
+        await sheetsDB.updateLote(l);
+        setLotes(prev => {
+          const updated = prev.map(x => x.id === l.id ? l : x);
+          cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+          return updated;
+        });
+        addToast('success', 'Lote actualizado en Google Sheets ✓');
+      } else {
+        setLotes(prev => {
+          const updated = prev.map(x => x.id === l.id ? l : x);
+          cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+          return updated;
+        });
+        addToast('warning', 'Lote actualizado localmente (sin conexión a Sheets)');
+      }
+    } catch (err) {
+      console.error('Error updating lote:', err);
+      setLotes(prev => {
+        const updated = prev.map(x => x.id === l.id ? l : x);
+        cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+        return updated;
+      });
+      addToast('error', `Error al actualizar en Sheets: ${String(err)}. Actualizado localmente.`);
+    }
+  }, [sheets.isOffline, sheets.estado, addToast]);
+
+  const deleteLote = useCallback(async (id: string) => {
+    if (sheets.isOffline) {
+      addToast('warning', 'Modo offline: no se puede eliminar sin conexión');
+      return;
+    }
+
+    try {
+      if (sheetsDB.isConfigured() && sheets.estado === 'conectado') {
+        await sheetsDB.deleteLote(id);
+      }
+      setLotes(prev => {
+        const updated = prev.filter(x => x.id !== id);
+        cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+        return updated;
+      });
+      addToast('info', 'Lote eliminado ✓');
+    } catch (err) {
+      console.error('Error deleting lote:', err);
+      setLotes(prev => {
+        const updated = prev.filter(x => x.id !== id);
+        cacheToLocalStorage(CACHE_LOTES_KEY, updated);
+        return updated;
+      });
+      addToast('error', `Error al eliminar en Sheets: ${String(err)}. Eliminado localmente.`);
+    }
+  }, [sheets.isOffline, sheets.estado, addToast]);
 
   // ─── Date range ───────────────────────────────────────────────────────────────
 
@@ -157,7 +329,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const connectSheets = useCallback(async (spreadsheetId: string) => {
     await sheets.connect(spreadsheetId);
     addToast('success', 'Conectado a Google Sheets');
-  }, [sheets, addToast]);
+    // Reload data from Sheets after connecting
+    setTimeout(refreshLotes, 1000);
+  }, [sheets, addToast, refreshLotes]);
 
   const disconnectSheets = useCallback(() => {
     sheets.disconnect();
@@ -165,8 +339,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [sheets, addToast]);
 
   const triggerSync = useCallback(() => {
-    sheets.triggerSync(ventas, lotes);
-  }, [sheets, ventas, lotes]);
+    refreshLotes();
+  }, [refreshLotes]);
 
   const filteredVentas = filterByDateRange(ventas, dateRange.from, dateRange.to);
   const filteredLotes  = filterLotesByDateRange(lotes, dateRange.from, dateRange.to);
@@ -174,11 +348,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider value={{
       ventas, addVenta, updateVenta, deleteVenta, filteredVentas,
-      lotes, addLote, updateLote, deleteLote, filteredLotes,
+      lotes, addLote, updateLote, deleteLote, filteredLotes, refreshLotes,
       dateRange, setDateRangePreset, setCustomDateRange,
       sheetsConfig: sheets.config,
       sync: sheets.sync,
       connectSheets, disconnectSheets, triggerSync,
+      estado: sheets.estado,
+      isOffline: sheets.isOffline,
+      isLoading: sheets.isLoading,
+      sheetsError: sheets.error,
       toasts, addToast, removeToast,
     }}>
       {children}

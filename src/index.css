@@ -455,6 +455,9 @@ select.form-input {
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
 }
+.spin {
+  animation: spin 1s linear infinite;
+}
 .mono    { font-family: var(--font-mono); }
 .tabular { font-variant-numeric: tabular-nums; }
 .truncate-2 {

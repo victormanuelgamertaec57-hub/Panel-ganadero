@@ -14,6 +14,103 @@ import { ImportadorExcel } from './components/ImportadorExcel';
 import { ToastContainer } from './components/ui/Toast';
 import type { TabId, VentaAnimal, Lote } from './types';
 import { useApp } from './context';
+import { WifiOff, AlertTriangle, Loader2, Cloud, RefreshCw } from 'lucide-react';
+
+// ─── Connection Status Banner ─────────────────────────────────────────────────
+
+const ConnectionBanner: React.FC = () => {
+  const { estado, sheetsError, sheetsConfig, triggerSync } = useApp();
+
+  // Only show banner in certain states
+  if (estado === 'conectado' || estado === 'idle') return null;
+
+  const bannerStyles: Record<string, { bg: string; border: string; text: string; icon: React.ReactNode }> = {
+    offline: {
+      bg: 'rgba(234, 179, 8, 0.08)',
+      border: 'rgba(234, 179, 8, 0.3)',
+      text: '#eab308',
+      icon: <WifiOff size={16} />,
+    },
+    error: {
+      bg: 'rgba(212, 97, 74, 0.08)',
+      border: 'rgba(212, 97, 74, 0.3)',
+      text: '#D4614A',
+      icon: <AlertTriangle size={16} />,
+    },
+    conectando: {
+      bg: 'rgba(96, 165, 250, 0.08)',
+      border: 'rgba(96, 165, 250, 0.3)',
+      text: '#60a5fa',
+      icon: <Loader2 size={16} className="spin" />,
+    },
+  };
+
+  const style = bannerStyles[estado] ?? bannerStyles.error;
+
+  const messages: Record<string, string> = {
+    offline: '🔌 Sin conexión — Los datos se muestran desde la caché local. Las escrituras están deshabilitadas.',
+    error: `⚠️ Error de conexión: ${sheetsError ?? 'No se pudo conectar a Google Sheets'}`,
+    conectando: '🔄 Conectando con Google Sheets...',
+  };
+
+  return (
+    <div style={{
+      padding: '10px 24px',
+      background: style.bg,
+      borderBottom: `1px solid ${style.border}`,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      color: style.text,
+      fontSize: '0.82rem',
+      fontWeight: 500,
+    }}>
+      {style.icon}
+      <span>{messages[estado] ?? 'Estado desconocido'}</span>
+      {estado === 'error' && sheetsConfig.spreadsheetId && (
+        <button
+          onClick={triggerSync}
+          className="btn btn-ghost"
+          style={{ padding: '3px 10px', fontSize: '0.75rem', color: style.text, marginLeft: 8 }}
+        >
+          <RefreshCw size={12} style={{ marginRight: 4 }} /> Reintentar
+        </button>
+      )}
+    </div>
+  );
+};
+
+// ─── Connection Status Indicator (small, in footer) ───────────────────────────
+
+const ConnectionIndicator: React.FC = () => {
+  const { estado, sheetsConfig } = useApp();
+
+  const statusMap: Record<string, { color: string; label: string }> = {
+    conectado:   { color: '#34d399', label: `Conectado a ${sheetsConfig.spreadsheetName ?? 'Google Sheets'}` },
+    conectando:  { color: '#60a5fa', label: 'Conectando...' },
+    error:       { color: '#D4614A', label: 'Error de conexión' },
+    offline:     { color: '#eab308', label: 'Modo offline' },
+    idle:        { color: '#6b7280', label: 'Sin conexión a Sheets' },
+  };
+
+  const status = statusMap[estado] ?? statusMap.idle;
+
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <span style={{
+        width: 7, height: 7, borderRadius: '50%',
+        backgroundColor: status.color,
+        display: 'inline-block',
+        boxShadow: estado === 'conectado' ? `0 0 6px ${status.color}` : 'none',
+      }} />
+      <Cloud size={12} style={{ color: 'var(--color-text-muted)' }} />
+      {status.label}
+    </span>
+  );
+};
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
 
 const Dashboard: React.FC = () => {
   const { toasts, removeToast } = useApp();
@@ -39,6 +136,9 @@ const Dashboard: React.FC = () => {
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--color-bg)' }}>
+      {/* Connection status banner */}
+      <ConnectionBanner />
+
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -110,8 +210,10 @@ const Dashboard: React.FC = () => {
         )}
 
         <footer style={{ paddingTop: 16, borderTop: '1px solid var(--color-border)', textAlign: 'center' }}>
-          <p style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
-            GanApp · Control Ganadero Inteligente · Datos almacenados localmente en este dispositivo
+          <p style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <span>GanApp · Control Ganadero Inteligente</span>
+            <span style={{ color: 'var(--color-border)' }}>·</span>
+            <ConnectionIndicator />
           </p>
         </footer>
       </main>

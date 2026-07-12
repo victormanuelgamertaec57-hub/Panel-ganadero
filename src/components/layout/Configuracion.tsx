@@ -137,9 +137,9 @@ export const Configuracion: React.FC = () => {
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {[
                 'Sync automático al guardar o editar cualquier registro',
-                'localStorage es siempre la fuente de verdad',
-                'Google Sheets funciona como espejo/respaldo',
-                'Si falla el sync, se reintenta al reconectar',
+                'Google Sheets es la fuente de verdad (cuando está conectado)',
+                'localStorage funciona como caché offline y optimizador de rendimiento',
+                'Si falla la escritura a Sheets, se guarda localmente y se notifica el error',
                 'Las hojas se crean automáticamente si no existen',
               ].map(item => (
                 <li key={item} style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -153,14 +153,14 @@ export const Configuracion: React.FC = () => {
       ))}
 
       {/* Almacenamiento */}
-      {section('Almacenamiento local', (
+      {section('Almacenamiento y Caché', (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', lineHeight: 1.7 }}>
-            Todos los datos se almacenan en el navegador mediante <code style={{ background: 'var(--color-surface-2)', padding: '1px 6px', borderRadius: 4 }}>localStorage</code>. No se envían a ningún servidor externo, excepto a Google Sheets si está configurado.
+            Los datos de negocio se leen y escriben directamente en Google Sheets. GanApp utiliza la memoria del navegador y <code style={{ background: 'var(--color-surface-2)', padding: '1px 6px', borderRadius: 4 }}>localStorage</code> como caché temporal para cargas rápidas y para visualizar datos en modo offline.
           </p>
           <div style={{ padding: '12px 14px', borderRadius: 8, backgroundColor: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
             <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontFamily: 'JetBrains Mono' }}>
-              Claves: panel_ganadero_ventas · lotes_ganado · ganapp_sheets_config
+              Claves de caché: ganapp_lotes_cache · ganapp_ventas_cache · ganapp_sheets_config
             </p>
           </div>
         </div>
@@ -173,7 +173,7 @@ export const Configuracion: React.FC = () => {
             ['Producto', 'GanApp — Control Ganadero Inteligente'],
             ['Versión', '2.0.0'],
             ['Tecnología', 'React 19 · TypeScript · Recharts · Vite'],
-            ['Almacenamiento', 'localStorage (local) + Google Sheets (opcional)'],
+            ['Almacenamiento', 'Google Sheets (Fuente de verdad) + caché local (localStorage)'],
           ].map(([label, value]) => (
             <div key={label} style={{ display: 'flex', gap: 16, fontSize: '0.82rem' }}>
               <span style={{ color: 'var(--color-text-muted)', minWidth: 110, flexShrink: 0 }}>{label}</span>

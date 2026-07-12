@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import type { Lote, AnimalLote, GastoLote, DistribucionDinero } from '../../types';
 import { CATEGORIAS_ANIMALES, RAZONES_VENTA, DESTINOS_DINERO } from '../../constants';
-import { sheetsDB } from '../../services/googleSheetsDB';
 import { useApp } from '../../context';
 import { generateId, todayISO } from '../../utils/formatters';
 import { formatearCOP } from '../../utils/calculations';
@@ -134,7 +133,7 @@ const secTitle: React.CSSProperties = {
 };
 
 export const FormularioLote: React.FC<FormularioLoteProps> = ({ editingLote, onClose }) => {
-  const { addLote, updateLote, addToast } = useApp();
+  const { addLote, updateLote } = useApp();
 
   const [nombreLote, setNombreLote] = useState(
     editingLote?.nombreLote ?? editingLote?.nombre_lote ?? '',
@@ -252,19 +251,17 @@ export const FormularioLote: React.FC<FormularioLoteProps> = ({ editingLote, onC
       const data = buildLote();
       if (editingLote) {
         const updated: Lote = { ...data, id: editingLote.id };
-        try { await sheetsDB.updateLote(updated); } catch { /* non-fatal: context always updates */ }
-        updateLote(updated);
-        addToast('success', 'Lote actualizado exitosamente');
+        await updateLote(updated);
       } else {
-        try { await sheetsDB.createLote(data); } catch { /* non-fatal: context always updates */ }
-        addLote(data);
-        addToast('success', 'Lote registrado exitosamente');
+        await addLote(data);
       }
       onClose();
+    } catch (err) {
+      setError(`Error al guardar: ${String(err)}`);
     } finally {
       setGuardando(false);
     }
-  }, [buildLote, editingLote, updateLote, addLote, addToast, onClose, nombreLote, animales]);
+  }, [buildLote, editingLote, updateLote, addLote, onClose, nombreLote, animales]);
 
   return (
     <div style={{

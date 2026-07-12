@@ -138,6 +138,68 @@ const rowToLote = (row: string[]): Lote => {
   };
 };
 
+// ─── Sub-table row serialisation ──────────────────────────────────────────────
+
+const animalToRow = (a: AnimalLote): string[] => [
+  a.id,
+  a.idLote,
+  a.categoriaAnimal,
+  String(a.cantidadCabezas),
+  String(a.pesoTotalKg),
+  a.modalidadPrecio,
+  String(a.precioPorKg ?? ''),
+  String(a.precioPorCabeza ?? ''),
+  String(a.subtotalCOP),
+];
+
+const rowToAnimal = (r: string[]): AnimalLote => ({
+  id: r[0],
+  idLote: r[1],
+  categoriaAnimal: r[2],
+  cantidadCabezas: num(r[3]),
+  pesoTotalKg: num(r[4]),
+  modalidadPrecio: (r[5] as 'por_kg' | 'por_cabeza') ?? 'por_kg',
+  precioPorKg: num(r[6]) || undefined,
+  precioPorCabeza: num(r[7]) || undefined,
+  subtotalCOP: num(r[8]),
+});
+
+const gastoToRow = (g: GastoLote): string[] => [
+  g.id,
+  g.idLote,
+  g.concepto,
+  String(g.valorCOP),
+  g.observaciones ?? '',
+];
+
+const rowToGasto = (r: string[]): GastoLote => ({
+  id: r[0],
+  idLote: r[1],
+  concepto: r[2],
+  valorCOP: num(r[3]),
+  observaciones: r[4],
+});
+
+const distToRow = (d: DistribucionDinero): string[] => [
+  d.id,
+  d.idLote,
+  d.beneficiario,
+  d.concepto,
+  String(d.valorCOP),
+  d.fechaPago ?? '',
+  d.observaciones ?? '',
+];
+
+const rowToDist = (r: string[]): DistribucionDinero => ({
+  id: r[0],
+  idLote: r[1],
+  beneficiario: r[2],
+  concepto: r[3],
+  valorCOP: num(r[4]),
+  fechaPago: r[5],
+  observaciones: r[6],
+});
+
 // ─── GoogleSheetsDB ───────────────────────────────────────────────────────────
 
 class GoogleSheetsDB {
@@ -148,6 +210,14 @@ class GoogleSheetsDB {
   setSpreadsheetId(id: string): void {
     this.spreadsheetId = id;
     cache.invalidateAll(); // new sheet → stale cache
+  }
+
+  getSpreadsheetId(): string | null {
+    return this.spreadsheetId;
+  }
+
+  isConfigured(): boolean {
+    return !!this.spreadsheetId;
   }
 
   private get sid(): string {
@@ -232,7 +302,45 @@ class GoogleSheetsDB {
     );
 
     const rows: string[][] = res.result.values ?? [];
-    const lotes = rows.filter((r) => r[0]).map(rowToLote);
+    const baseLotes = rows.filter((r) => r[0]).map(rowToLote);
+
+    // Enrich lotes with their sub-table data
+    const [allAnimales, allGastos, allDist] = await Promise.all([
+      this._getAllAnimales(),
+      this._getAllGastos(),
+      this._getAllDistribucion(),
+    ]);
+
+    const lotes = baseLotes.map(lote => ({
+      ...lote,
+      animales: allAnimales.filter(a => a.idLote === lote.id),
+      gastos: allGastos.filter(g => g.idLote === lote.id),
+      distribucion: allDist.filter(d => d.idLote === lote.id),
+      // Map to legacy fields too
+      items: allAnimales.filter(a => a.idLote === lote.id).map(a => ({
+        id: a.id,
+        codigo: '',
+        descripcion: a.categoriaAnimal,
+        tipo_animal: a.categoriaAnimal,
+        cantidad: a.cantidadCabezas,
+        modalidad: (a.modalidadPrecio === 'por_kg' ? 'por_kilo' : 'por_cabeza') as 'por_kilo' | 'por_cabeza',
+        peso_total_kg: a.pesoTotalKg,
+        precio_por_kg: a.precioPorKg,
+        precio_por_cabeza: a.precioPorCabeza,
+        valor_total: a.subtotalCOP,
+      })),
+      gastos_operativos: allGastos.filter(g => g.idLote === lote.id).map(g => ({
+        id: g.id,
+        descripcion: g.concepto,
+        monto: g.valorCOP,
+      })),
+      pagos_destino: allDist.filter(d => d.idLote === lote.id).map(d => ({
+        id: d.id,
+        beneficiario: d.beneficiario,
+        concepto: d.concepto,
+        monto: d.valorCOP,
+      })),
+    }));
 
     cache.set(CACHE_KEYS.LOTES, lotes, TTL_MS);
     return lotes;
@@ -250,43 +358,70 @@ class GoogleSheetsDB {
   }
 
   async createLote(data: Omit<Lote, 'id'>): Promise<Lote> {
-    const lote: Lote = { ...data, id: newId() } as Lote;
+    const id = newId();
+    const lote: Lote = { ...data, id } as Lote;
 
-    await withRetry(() =>
-      gapi.client.sheets.spreadsheets.values.update({
-        spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.LOTES}!A1`,
-        valueInputOption: 'USER_ENTERED',
-        resource: { values: [] }, // append via batchUpdate below
-      }),
-    );
-
-    // Append row
-    await withRetry(() =>
-      gapi.client.sheets.spreadsheets.values.batchUpdate({
-        spreadsheetId: this.sid,
-        resource: {
-          valueInputOption: 'RAW',
-          data: [
-            {
-              range: `${HOJAS_SHEETS.LOTES}!A${Date.now()}`, // placeholder; real append below
-              values: [loteToRow(lote)],
-            },
-          ],
-        },
-      }),
-    );
-
-    // Use append endpoint via raw fetch (gapi doesn't expose append directly)
+    // 1. Append lote master row
     await this._appendRow(HOJAS_SHEETS.LOTES, loteToRow(lote));
 
-    cache.invalidatePattern(CACHE_KEYS.LOTES);
+    // 2. Write animales sub-rows
+    if (lote.animales?.length) {
+      const rows = lote.animales.map(a => animalToRow({ ...a, idLote: id }));
+      await this._appendRows(HOJAS_SHEETS.ANIMALES, rows);
+    } else if (lote.items?.length) {
+      // Fallback to legacy items format
+      const rows = lote.items.map(item => animalToRow({
+        id: item.id || newId(),
+        idLote: id,
+        categoriaAnimal: item.tipo_animal,
+        cantidadCabezas: item.cantidad,
+        pesoTotalKg: item.peso_total_kg ?? 0,
+        modalidadPrecio: item.modalidad === 'por_kilo' ? 'por_kg' : 'por_cabeza',
+        precioPorKg: item.precio_por_kg,
+        precioPorCabeza: item.precio_por_cabeza,
+        subtotalCOP: item.valor_total,
+      }));
+      await this._appendRows(HOJAS_SHEETS.ANIMALES, rows);
+    }
+
+    // 3. Write gastos sub-rows
+    if (lote.gastos?.length) {
+      const rows = lote.gastos.map(g => gastoToRow({ ...g, idLote: id }));
+      await this._appendRows(HOJAS_SHEETS.GASTOS, rows);
+    } else if (lote.gastos_operativos?.length) {
+      const rows = lote.gastos_operativos.map(g => gastoToRow({
+        id: g.id || newId(),
+        idLote: id,
+        concepto: g.descripcion,
+        valorCOP: g.monto,
+      }));
+      await this._appendRows(HOJAS_SHEETS.GASTOS, rows);
+    }
+
+    // 4. Write distribución sub-rows
+    if (lote.distribucion?.length) {
+      const rows = lote.distribucion.map(d => distToRow({ ...d, idLote: id }));
+      await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, rows);
+    } else if (lote.pagos_destino?.length) {
+      const rows = lote.pagos_destino.map(p => distToRow({
+        id: p.id || newId(),
+        idLote: id,
+        beneficiario: p.beneficiario,
+        concepto: p.concepto,
+        valorCOP: p.monto,
+        fechaPago: lote.fecha,
+      }));
+      await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, rows);
+    }
+
+    this._invalidateLoteCache(id);
     return lote;
   }
 
   async updateLote(lote: Lote): Promise<void> {
-    const lotes = await this.getLotes();
-    const rowIndex = lotes.findIndex((l) => l.id === lote.id);
+    // 1. Update lote master row
+    const lotes = await this._getRawLoteRows();
+    const rowIndex = lotes.findIndex((r) => r[0] === lote.id);
     if (rowIndex === -1) throw new Error(`Lote ${lote.id} no encontrado en Sheets`);
 
     const sheetRow = rowIndex + 2; // +1 header, +1 1-based
@@ -299,13 +434,65 @@ class GoogleSheetsDB {
       }),
     );
 
-    cache.invalidatePattern(CACHE_KEYS.LOTES);
-    cache.invalidate(CACHE_KEYS.LOTE(lote.id));
+    // 2. Delete old sub-rows for this lote and re-write
+    await this._deleteSubRowsForLote(lote.id);
+
+    // 3. Re-write animales
+    if (lote.animales?.length) {
+      const rows = lote.animales.map(a => animalToRow({ ...a, idLote: lote.id }));
+      await this._appendRows(HOJAS_SHEETS.ANIMALES, rows);
+    } else if (lote.items?.length) {
+      const rows = lote.items.map(item => animalToRow({
+        id: item.id || newId(),
+        idLote: lote.id,
+        categoriaAnimal: item.tipo_animal,
+        cantidadCabezas: item.cantidad,
+        pesoTotalKg: item.peso_total_kg ?? 0,
+        modalidadPrecio: item.modalidad === 'por_kilo' ? 'por_kg' : 'por_cabeza',
+        precioPorKg: item.precio_por_kg,
+        precioPorCabeza: item.precio_por_cabeza,
+        subtotalCOP: item.valor_total,
+      }));
+      await this._appendRows(HOJAS_SHEETS.ANIMALES, rows);
+    }
+
+    // 4. Re-write gastos
+    if (lote.gastos?.length) {
+      const rows = lote.gastos.map(g => gastoToRow({ ...g, idLote: lote.id }));
+      await this._appendRows(HOJAS_SHEETS.GASTOS, rows);
+    } else if (lote.gastos_operativos?.length) {
+      const rows = lote.gastos_operativos.map(g => gastoToRow({
+        id: g.id || newId(),
+        idLote: lote.id,
+        concepto: g.descripcion,
+        valorCOP: g.monto,
+      }));
+      await this._appendRows(HOJAS_SHEETS.GASTOS, rows);
+    }
+
+    // 5. Re-write distribución
+    if (lote.distribucion?.length) {
+      const rows = lote.distribucion.map(d => distToRow({ ...d, idLote: lote.id }));
+      await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, rows);
+    } else if (lote.pagos_destino?.length) {
+      const rows = lote.pagos_destino.map(p => distToRow({
+        id: p.id || newId(),
+        idLote: lote.id,
+        beneficiario: p.beneficiario,
+        concepto: p.concepto,
+        valorCOP: p.monto,
+        fechaPago: lote.fecha,
+      }));
+      await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, rows);
+    }
+
+    this._invalidateLoteCache(lote.id);
   }
 
   async deleteLote(id: string): Promise<void> {
-    const lotes = await this.getLotes();
-    const rowIndex = lotes.findIndex((l) => l.id === id);
+    // 1. Delete lote master row
+    const lotes = await this._getRawLoteRows();
+    const rowIndex = lotes.findIndex((r) => r[0] === id);
     if (rowIndex === -1) return; // already gone
 
     const sheetRow = rowIndex + 2;
@@ -316,8 +503,42 @@ class GoogleSheetsDB {
       }),
     );
 
+    // 2. Delete sub-rows
+    await this._deleteSubRowsForLote(id);
+
+    this._invalidateLoteCache(id);
+  }
+
+  // ── Standalone sub-table CRUD ─────────────────────────────────────────────
+
+  async createAnimal(animal: AnimalLote): Promise<void> {
+    await this._appendRow(HOJAS_SHEETS.ANIMALES, animalToRow(animal));
+    cache.invalidate(`animales:${animal.idLote}`);
     cache.invalidatePattern(CACHE_KEYS.LOTES);
-    cache.invalidate(CACHE_KEYS.LOTE(id));
+  }
+
+  async createGasto(gasto: GastoLote): Promise<void> {
+    await this._appendRow(HOJAS_SHEETS.GASTOS, gastoToRow(gasto));
+    cache.invalidate(`gastos:${gasto.idLote}`);
+    cache.invalidatePattern(CACHE_KEYS.LOTES);
+  }
+
+  async createDistribucion(dist: DistribucionDinero): Promise<void> {
+    await this._appendRow(HOJAS_SHEETS.DISTRIBUCION, distToRow(dist));
+    cache.invalidate(`distribucion:${dist.idLote}`);
+    cache.invalidatePattern(CACHE_KEYS.LOTES);
+  }
+
+  async deleteGasto(idLote: string, gastoId: string): Promise<void> {
+    await this._deleteSubRowById(HOJAS_SHEETS.GASTOS, gastoId);
+    cache.invalidate(`gastos:${idLote}`);
+    cache.invalidatePattern(CACHE_KEYS.LOTES);
+  }
+
+  async deleteDistribucion(idLote: string, distId: string): Promise<void> {
+    await this._deleteSubRowById(HOJAS_SHEETS.DISTRIBUCION, distId);
+    cache.invalidate(`distribucion:${idLote}`);
+    cache.invalidatePattern(CACHE_KEYS.LOTES);
   }
 
   // ── KPIs ───────────────────────────────────────────────────────────────────
@@ -395,35 +616,15 @@ class GoogleSheetsDB {
     return kpis;
   }
 
-  // ── Animales por Lote ──────────────────────────────────────────────────────
+  // ── Read sub-tables ────────────────────────────────────────────────────────
 
   async getAnimalesByLote(idLote: string): Promise<AnimalLote[]> {
     const cacheKey = `animales:${idLote}`;
     const cached = cache.get<AnimalLote[]>(cacheKey);
     if (cached) return cached;
 
-    const res = await withRetry(() =>
-      gapi.client.sheets.spreadsheets.values.get({
-        spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.ANIMALES}!A2:I`,
-        valueRenderOption: 'UNFORMATTED_VALUE',
-      }),
-    );
-
-    const rows: string[][] = res.result.values ?? [];
-    const animales: AnimalLote[] = rows
-      .filter((r) => r[1] === idLote)
-      .map((r) => ({
-        id: r[0],
-        idLote: r[1],
-        categoriaAnimal: r[2],
-        cantidadCabezas: num(r[3]),
-        pesoTotalKg: num(r[4]),
-        modalidadPrecio: (r[5] as 'por_kg' | 'por_cabeza') ?? 'por_kg',
-        precioPorKg: num(r[6]) || undefined,
-        precioPorCabeza: num(r[7]) || undefined,
-        subtotalCOP: num(r[8]),
-      }));
+    const all = await this._getAllAnimales();
+    const animales = all.filter(a => a.idLote === idLote);
 
     cache.set(cacheKey, animales, TTL_MS);
     return animales;
@@ -434,24 +635,8 @@ class GoogleSheetsDB {
     const cached = cache.get<GastoLote[]>(cacheKey);
     if (cached) return cached;
 
-    const res = await withRetry(() =>
-      gapi.client.sheets.spreadsheets.values.get({
-        spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.GASTOS}!A2:E`,
-        valueRenderOption: 'UNFORMATTED_VALUE',
-      }),
-    );
-
-    const rows: string[][] = res.result.values ?? [];
-    const gastos: GastoLote[] = rows
-      .filter((r) => r[1] === idLote)
-      .map((r) => ({
-        id: r[0],
-        idLote: r[1],
-        concepto: r[2],
-        valorCOP: num(r[3]),
-        observaciones: r[4],
-      }));
+    const all = await this._getAllGastos();
+    const gastos = all.filter(g => g.idLote === idLote);
 
     cache.set(cacheKey, gastos, TTL_MS);
     return gastos;
@@ -462,26 +647,8 @@ class GoogleSheetsDB {
     const cached = cache.get<DistribucionDinero[]>(cacheKey);
     if (cached) return cached;
 
-    const res = await withRetry(() =>
-      gapi.client.sheets.spreadsheets.values.get({
-        spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.DISTRIBUCION}!A2:G`,
-        valueRenderOption: 'UNFORMATTED_VALUE',
-      }),
-    );
-
-    const rows: string[][] = res.result.values ?? [];
-    const dist: DistribucionDinero[] = rows
-      .filter((r) => r[1] === idLote)
-      .map((r) => ({
-        id: r[0],
-        idLote: r[1],
-        beneficiario: r[2],
-        concepto: r[3],
-        valorCOP: num(r[4]),
-        fechaPago: r[5],
-        observaciones: r[6],
-      }));
+    const all = await this._getAllDistribucion();
+    const dist = all.filter(d => d.idLote === idLote);
 
     cache.set(cacheKey, dist, TTL_MS);
     return dist;
@@ -489,13 +656,111 @@ class GoogleSheetsDB {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
+  private async _getRawLoteRows(): Promise<string[][]> {
+    const res = await withRetry(() =>
+      gapi.client.sheets.spreadsheets.values.get({
+        spreadsheetId: this.sid,
+        range: `${HOJAS_SHEETS.LOTES}!A2:M`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+      }),
+    );
+    return res.result.values ?? [];
+  }
+
+  private async _getAllAnimales(): Promise<AnimalLote[]> {
+    const res = await withRetry(() =>
+      gapi.client.sheets.spreadsheets.values.get({
+        spreadsheetId: this.sid,
+        range: `${HOJAS_SHEETS.ANIMALES}!A2:I`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+      }),
+    );
+    return (res.result.values ?? []).filter(r => r[0]).map(rowToAnimal);
+  }
+
+  private async _getAllGastos(): Promise<GastoLote[]> {
+    const res = await withRetry(() =>
+      gapi.client.sheets.spreadsheets.values.get({
+        spreadsheetId: this.sid,
+        range: `${HOJAS_SHEETS.GASTOS}!A2:E`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+      }),
+    );
+    return (res.result.values ?? []).filter(r => r[0]).map(rowToGasto);
+  }
+
+  private async _getAllDistribucion(): Promise<DistribucionDinero[]> {
+    const res = await withRetry(() =>
+      gapi.client.sheets.spreadsheets.values.get({
+        spreadsheetId: this.sid,
+        range: `${HOJAS_SHEETS.DISTRIBUCION}!A2:G`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+      }),
+    );
+    return (res.result.values ?? []).filter(r => r[0]).map(rowToDist);
+  }
+
+  /** Delete all sub-table rows for a given lote ID (animales, gastos, distribución). */
+  private async _deleteSubRowsForLote(idLote: string): Promise<void> {
+    const sheets = [
+      { name: HOJAS_SHEETS.ANIMALES, cols: 'A:I' },
+      { name: HOJAS_SHEETS.GASTOS, cols: 'A:E' },
+      { name: HOJAS_SHEETS.DISTRIBUCION, cols: 'A:G' },
+    ];
+
+    for (const sheet of sheets) {
+      const res = await withRetry(() =>
+        gapi.client.sheets.spreadsheets.values.get({
+          spreadsheetId: this.sid,
+          range: `${sheet.name}!${sheet.cols}`,
+          valueRenderOption: 'UNFORMATTED_VALUE',
+        }),
+      );
+      const rows = res.result.values ?? [];
+      // Find rows where column B (index 1) matches idLote, starting from row 2 (index 1)
+      for (let i = rows.length - 1; i >= 1; i--) {
+        if (rows[i]?.[1] === idLote) {
+          await withRetry(() =>
+            gapi.client.sheets.spreadsheets.values.clear({
+              spreadsheetId: this.sid,
+              range: `${sheet.name}!A${i + 1}:${sheet.cols.split(':')[1]}${i + 1}`,
+            }),
+          );
+        }
+      }
+    }
+  }
+
+  /** Delete a single sub-table row by its ID (column A). */
+  private async _deleteSubRowById(sheetName: string, rowId: string): Promise<void> {
+    const colEnd = sheetName === HOJAS_SHEETS.ANIMALES ? 'I'
+      : sheetName === HOJAS_SHEETS.GASTOS ? 'E' : 'G';
+
+    const res = await withRetry(() =>
+      gapi.client.sheets.spreadsheets.values.get({
+        spreadsheetId: this.sid,
+        range: `${sheetName}!A:${colEnd}`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+      }),
+    );
+    const rows = res.result.values ?? [];
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i]?.[0] === rowId) {
+        await withRetry(() =>
+          gapi.client.sheets.spreadsheets.values.clear({
+            spreadsheetId: this.sid,
+            range: `${sheetName}!A${i + 1}:${colEnd}${i + 1}`,
+          }),
+        );
+        break;
+      }
+    }
+  }
+
   /**
    * Append a single row to a sheet using the Sheets REST append endpoint.
-   * gapi.client.sheets doesn't expose append directly, so we call it via
-   * gapi.client.request or a raw fetch with the stored access token.
    */
   private async _appendRow(sheetName: string, row: string[]): Promise<void> {
-    // gapi.client exposes a generic request method
     const gapiAny = gapi as unknown as {
       client: {
         request: (opts: {
@@ -515,6 +780,40 @@ class GoogleSheetsDB {
         body: { values: [row] },
       }),
     );
+  }
+
+  /** Append multiple rows to a sheet in a single API call. */
+  private async _appendRows(sheetName: string, rows: string[][]): Promise<void> {
+    if (rows.length === 0) return;
+
+    const gapiAny = gapi as unknown as {
+      client: {
+        request: (opts: {
+          path: string;
+          method: string;
+          params: Record<string, string>;
+          body: unknown;
+        }) => Promise<unknown>;
+      };
+    };
+
+    await withRetry(() =>
+      gapiAny.client.request({
+        path: `https://sheets.googleapis.com/v4/spreadsheets/${this.sid}/values/${encodeURIComponent(sheetName)}:append`,
+        method: 'POST',
+        params: { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' },
+        body: { values: rows },
+      }),
+    );
+  }
+
+  private _invalidateLoteCache(id: string): void {
+    cache.invalidatePattern(CACHE_KEYS.LOTES);
+    cache.invalidate(CACHE_KEYS.LOTE(id));
+    cache.invalidate(CACHE_KEYS.KPIS);
+    cache.invalidate(`animales:${id}`);
+    cache.invalidate(`gastos:${id}`);
+    cache.invalidate(`distribucion:${id}`);
   }
 }
 

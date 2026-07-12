@@ -81,22 +81,29 @@ export const LoteForm: React.FC<LoteFormProps> = ({ editingLote, onClose }) => {
 
   const isValid = nombre.trim() && fecha && items.length > 0;
 
-  const handleSubmit = () => {
-    if (!isValid) return;
-    const base: Omit<Lote, 'id'> = {
-      fecha,
-      nombre_lote: nombre.trim(),
-      nombreLote: nombre.trim(),
-      descripcion: desc.trim() || undefined,
-      razon_venta: razon,
-      razonVenta: razon,
-      notas: notas.trim() || undefined,
-      items, gastos_operativos: gastos, pagos_destino: pagos,
-      total_bruto, total_gastos, total_neto,
-    };
-    if (editingLote) updateLote({ ...base, id: editingLote.id });
-    else addLote(base);
-    onClose();
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!isValid || saving) return;
+    setSaving(true);
+    try {
+      const base: Omit<Lote, 'id'> = {
+        fecha,
+        nombre_lote: nombre.trim(),
+        nombreLote: nombre.trim(),
+        descripcion: desc.trim() || undefined,
+        razon_venta: razon,
+        razonVenta: razon,
+        notas: notas.trim() || undefined,
+        items, gastos_operativos: gastos, pagos_destino: pagos,
+        total_bruto, total_gastos, total_neto,
+      };
+      if (editingLote) await updateLote({ ...base, id: editingLote.id });
+      else await addLote(base);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ─── Styles helpers ───────────────────────────────────────────────────────────
@@ -360,9 +367,9 @@ export const LoteForm: React.FC<LoteFormProps> = ({ editingLote, onClose }) => {
 
         {/* Footer */}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', padding: '16px 24px', borderTop: '1px solid var(--color-border)', position: 'sticky', bottom: 0, backgroundColor: 'var(--color-surface)', borderRadius: '0 0 16px 16px' }}>
-          <button className="btn btn-secondary" onClick={onClose}>Cancelar</button>
-          <button className="btn btn-primary" onClick={handleSubmit} disabled={!isValid}>
-            {editingLote ? 'Guardar cambios' : 'Guardar lote'}
+          <button className="btn btn-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
+          <button className="btn btn-primary" onClick={handleSubmit} disabled={!isValid || saving}>
+            {saving ? 'Guardando...' : editingLote ? 'Guardar cambios' : 'Guardar lote'}
           </button>
         </div>
       </div>

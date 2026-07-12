@@ -311,41 +311,4 @@ export const SAMPLE_LOTES: Lote[] = [
   })(),
 ];
 
-// ─── Persistence ──────────────────────────────────────────────────────────────
 
-const VENTAS_KEY = 'panel_ganadero_ventas';
-const LOTES_KEY  = 'lotes_ganado';
-
-export const loadVentas = (): VentaAnimal[] => {
-  try {
-    const raw = localStorage.getItem(VENTAS_KEY);
-    return raw ? (JSON.parse(raw) as VentaAnimal[]) : [];
-  } catch { return []; }
-};
-
-export const saveVentas = (ventas: VentaAnimal[]): void => {
-  localStorage.setItem(VENTAS_KEY, JSON.stringify(ventas));
-};
-
-export const initializeData = (): VentaAnimal[] => {
-  const existing = loadVentas();
-  if (existing.length === 0) { saveVentas(SAMPLE_DATA); return SAMPLE_DATA; }
-  return existing;
-};
-
-export const loadLotes = (): Lote[] => {
-  try {
-    const raw = localStorage.getItem(LOTES_KEY);
-    return raw ? (JSON.parse(raw) as Lote[]) : [];
-  } catch { return []; }
-};
-
-export const saveLotes = (lotes: Lote[]): void => {
-  localStorage.setItem(LOTES_KEY, JSON.stringify(lotes));
-};
-
-export const initializeLotes = (): Lote[] => {
-  const existing = loadLotes();
-  if (existing.length === 0) { saveLotes(SAMPLE_LOTES); return SAMPLE_LOTES; }
-  return existing;
-};
