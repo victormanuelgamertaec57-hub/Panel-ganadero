@@ -76,6 +76,12 @@ GanApp crea automáticamente las hojas necesarias:
 
 ---
 
+## Importar con IA
+
+Ruta `/api/importar` para que cualquier IA cargue lotes de venta directo a la hoja. Guía: [`docs/IMPORTAR-CON-IA.md`](docs/IMPORTAR-CON-IA.md).
+
+---
+
 ## Scripts
 
 ```bash
