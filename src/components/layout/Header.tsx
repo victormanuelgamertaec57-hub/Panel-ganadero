@@ -46,14 +46,14 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVenta, onNewLote }) => {
-  const { dateRange, setDateRangePreset, setCustomDateRange, sync, triggerSync } = useApp();
+  const { dateRange, setDateRangePreset, setCustomDateRange, sync, triggerSync, estado } = useApp();
 
   const handlePreset = (preset: DateRangePreset) => {
     if (preset !== 'custom') setDateRangePreset(preset);
     else setCustomDateRange(dateRange.from, dateRange.to);
   };
 
-  const syncOk = sync.status === 'idle' && !!sync.lastSync;
+  const syncOk = sync.status === 'idle' && estado === 'conectado';
   const syncErr = sync.status === 'error';
   const syncing = sync.status === 'syncing';
   const pending = sync.status === 'pending';
@@ -128,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
                   </span>
                 ) : syncOk ? (
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <Wifi size={10} /> {formatRelativeTime(sync.lastSync!)}
+                    <Wifi size={10} /> {sync.lastSync ? formatRelativeTime(sync.lastSync) : 'Conectado'}
                   </span>
                 ) : syncErr ? (
                   <span style={{ color: 'var(--color-danger-light)', display: 'flex', alignItems: 'center', gap: 4 }}>

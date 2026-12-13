@@ -143,6 +143,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [ultimaLectura, setUltimaLectura] = useState<string | undefined>();
+
   // ─── Reload data when connection state changes to 'conectado' ───────────────
 
   useEffect(() => {
@@ -155,6 +157,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const lotesFromSheets = await sheetsDB.getLotes();
         setLotes(lotesFromSheets);
         cacheToLocalStorage(CACHE_LOTES_KEY, lotesFromSheets);
+        setUltimaLectura(new Date().toISOString());
       } catch (err) {
         console.warn('Error reloading from Sheets:', err);
       }
@@ -184,6 +187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const fresh = await sheetsDB.getLotes();
       setLotes(fresh);
       cacheToLocalStorage(CACHE_LOTES_KEY, fresh);
+      setUltimaLectura(new Date().toISOString());
     } catch (err) {
       console.warn('Error refreshing lotes:', err);
       if (err instanceof SesionGoogleVencida && !avisoVencidaRef.current) {
@@ -393,7 +397,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lotes, addLote, addLotes, updateLote, deleteLote, filteredLotes, refreshLotes,
       dateRange, setDateRangePreset, setCustomDateRange,
       sheetsConfig: sheets.config,
-      sync: sheets.sync,
+      sync: { ...sheets.sync, lastSync: ultimaLectura ?? sheets.sync.lastSync },
       connectSheets, disconnectSheets, triggerSync,
       estado: sheets.estado,
       isOffline: sheets.isOffline,
