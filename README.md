@@ -1,4 +1,4 @@
-# GanApp — Control Ganadero Inteligente
+# GenApp — Control Ganadero Inteligente
 
 Dashboard comercial para gestión de ventas de ganado. Registra ventas individuales y lotes completos, visualiza KPIs, genera reportes PDF y sincroniza datos con Google Sheets.
 
@@ -41,12 +41,12 @@ La integración con Google Sheets requiere un **OAuth 2.0 Client ID** de Google 
 2. Haz clic en **+ Crear credenciales → ID de cliente de OAuth 2.0**
 3. Si se pide, configura la pantalla de consentimiento:
    - Tipo de usuario: **Externo**
-   - Nombre de la app: `GanApp`
+   - Nombre de la app: `GenApp`
    - Correo de soporte: tu email
    - Guarda y continúa (los demás pasos son opcionales)
 4. Vuelve a crear credenciales:
    - Tipo de aplicación: **Aplicación web**
-   - Nombre: `GanApp Local`
+   - Nombre: `GenApp Local`
    - **Orígenes de JavaScript autorizados**: agrega `http://localhost:5173`
    - Para producción: agrega también tu dominio (ej. `https://tudominio.com`)
 5. Haz clic en **Crear**
@@ -65,9 +65,9 @@ VITE_GOOGLE_CLIENT_ID=123456789-abc.apps.googleusercontent.com
 2. Comparte el Sheet con tu cuenta de Google (debe tener permisos de editor)
 3. Copia el **ID del Sheet** de la URL:
    `https://docs.google.com/spreadsheets/d/`**`ESTE_ES_EL_ID`**`/edit`
-4. En GanApp → tab **Configuración**, pega el ID y haz clic en **Conectar con Google**
+4. En GenApp → tab **Configuración**, pega el ID y haz clic en **Conectar con Google**
 
-GanApp crea automáticamente las hojas necesarias:
+GenApp crea automáticamente las hojas necesarias:
 - `Ventas Individuales`
 - `Lotes`
 - `Items por Lote`

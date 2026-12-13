@@ -173,7 +173,7 @@ export const Configuracion: React.FC = () => {
       {section('Almacenamiento y Caché', (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', lineHeight: 1.7 }}>
-            Los datos de negocio se leen y escriben directamente en Google Sheets. GanApp utiliza la memoria del navegador y <code style={{ background: 'var(--color-surface-2)', padding: '1px 6px', borderRadius: 4 }}>localStorage</code> como caché temporal para cargas rápidas y para visualizar datos en modo offline.
+            Los datos de negocio se leen y escriben directamente en Google Sheets. GenApp utiliza la memoria del navegador y <code style={{ background: 'var(--color-surface-2)', padding: '1px 6px', borderRadius: 4 }}>localStorage</code> como caché temporal para cargas rápidas y para visualizar datos en modo offline.
           </p>
           <div style={{ padding: '12px 14px', borderRadius: 8, backgroundColor: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
             <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontFamily: 'JetBrains Mono' }}>
@@ -184,10 +184,10 @@ export const Configuracion: React.FC = () => {
       ))}
 
       {/* Acerca de */}
-      {section('Acerca de GanApp', (
+      {section('Acerca de GenApp', (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {[
-            ['Producto', 'GanApp — Control Ganadero Inteligente'],
+            ['Producto', 'GenApp — Control Ganadero Inteligente'],
             ['Versión', '2.0.0'],
             ['Tecnología', 'React 19 · TypeScript · Recharts · Vite'],
             ['Almacenamiento', 'Google Sheets (Fuente de verdad) + caché local (localStorage)'],

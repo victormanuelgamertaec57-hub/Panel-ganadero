@@ -1,5 +1,5 @@
 /**
- * excelParser.ts — Parseador Excel para GanApp
+ * excelParser.ts — Parseador Excel para GenApp
  * Lee hojas Ventas / Gastos por Venta / Distribución con detección por similitud.
  * Convierte fechas DD/MM/AAAA → ISO, limpia números (COP, $, puntos, comas).
  * Celdas vacías o con "REVISAR" se marcan como PENDIENTE.

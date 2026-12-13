@@ -28,7 +28,7 @@ export const Reportes: React.FC = () => {
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
       pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`GanApp-Reporte-${dateRange.from}-${dateRange.to}.pdf`);
+      pdf.save(`GenApp-Reporte-${dateRange.from}-${dateRange.to}.pdf`);
     } finally {
       setGenerating(false);
     }
@@ -66,7 +66,7 @@ export const Reportes: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
             <svg width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#C9A96E"/><path d="M25 40 C20 30 18 22 28 20 C32 19 35 24 35 28 C35 24 38 19 42 20 L50 20 C54 19 57 24 57 28 C57 24 60 19 64 20 C74 22 72 30 67 40 L65 45 C68 48 70 52 70 57 C70 70 61 78 50 78 C39 78 30 70 30 57 C30 52 32 48 35 45 Z" fill="white"/></svg>
             <div>
-              <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>GanApp</h1>
+              <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>GenApp</h1>
               <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Reporte de actividad ganadera</p>
             </div>
           </div>
@@ -179,7 +179,7 @@ export const Reportes: React.FC = () => {
         )}
 
         <p style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', textAlign: 'center', paddingTop: 8 }}>
-          GanApp · Reporte generado el {formatDate(new Date().toISOString().split('T')[0])} · Datos almacenados localmente
+          GenApp · Reporte generado el {formatDate(new Date().toISOString().split('T')[0])} · Datos almacenados localmente
         </p>
       </div>
     </div>

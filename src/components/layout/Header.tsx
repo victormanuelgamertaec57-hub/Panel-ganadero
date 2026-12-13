@@ -80,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
                   letterSpacing: '-0.01em', lineHeight: 1.1,
                   color: 'var(--color-text-primary)',
                 }}>
-                  GanApp
+                  GenApp
                 </h1>
                 <p style={{
                   fontSize: '0.62rem', color: 'var(--color-accent)',

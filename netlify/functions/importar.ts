@@ -1,5 +1,5 @@
 /**
- * /api/importar — Importación masiva de lotes para GanApp, pensada para que cualquier IA la use.
+ * /api/importar — Importación masiva de lotes para GenApp, pensada para que cualquier IA la use.
  *
  *   GET  /api/importar  → instrucciones y esquema (público, sin datos)
  *   POST /api/importar  → importa lotes (requiere clave en header x-api-key)
@@ -57,7 +57,7 @@ const EJEMPLO = {
 
 function instrucciones(): unknown {
   return {
-    servicio: 'GanApp / Panel Ganadero — importación de lotes de venta',
+    servicio: 'GenApp / Panel Ganadero — importación de lotes de venta',
     descubrimiento: { openapi: '/api/importar?formato=openapi', salud_con_clave: '/api/importar?salud=1', llms_txt: '/llms.txt' },
     como_usar: [
       '1) Arma el JSON con los lotes (un lote = una venta de ganado, con sus líneas de animales, gastos y distribución).',

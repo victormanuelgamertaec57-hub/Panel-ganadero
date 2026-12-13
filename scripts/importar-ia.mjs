@@ -3,11 +3,11 @@
  * importar-ia.mjs — Cliente de línea de comandos para /api/importar (sin dependencias).
  * Pensado para agentes de IA y para Victor: valida primero y solo guarda si todo está bien.
  *
- *   GANAPP_URL=https://tu-sitio.netlify.app GANAPP_API_KEY=... node scripts/importar-ia.mjs lotes.json
+ *   GENAPP_URL=https://tu-sitio.netlify.app GENAPP_API_KEY=... node scripts/importar-ia.mjs lotes.json
  *   ... node scripts/importar-ia.mjs lotes.json --aplicar     # valida y, si todo OK, guarda
  *   ... node scripts/importar-ia.mjs --salud                  # revisa que el servidor esté bien configurado
  *
- * lotes.json: una lista de lotes, o { "lotes": [...] }. Formato: GET {GANAPP_URL}/api/importar
+ * lotes.json: una lista de lotes, o { "lotes": [...] }. Formato: GET {GENAPP_URL}/api/importar
  * Códigos de salida: 0 = OK, 1 = errores de validación o del servidor, 2 = uso incorrecto.
  */
 import { readFileSync } from 'node:fs'
@@ -16,12 +16,12 @@ const MAX_POR_PETICION = 100
 const args = process.argv.slice(2)
 const flags = new Set(args.filter(a => a.startsWith('--')))
 const archivo = args.find(a => !a.startsWith('--'))
-const base = (process.env.GANAPP_URL ?? '').replace(/\/+$/, '')
-const clave = process.env.GANAPP_API_KEY ?? ''
+const base = (process.env.GENAPP_URL ?? '').replace(/\/+$/, '')
+const clave = process.env.GENAPP_API_KEY ?? ''
 
 const salir = (msg, codigo) => { console.error(msg); process.exit(codigo) }
-if (!base) salir('Falta GANAPP_URL (ej. https://tu-sitio.netlify.app)', 2)
-if (!clave) salir('Falta GANAPP_API_KEY (la IMPORT_API_KEY configurada en Netlify)', 2)
+if (!base) salir('Falta GENAPP_URL (ej. https://tu-sitio.netlify.app)', 2)
+if (!clave) salir('Falta GENAPP_API_KEY (la IMPORT_API_KEY configurada en Netlify)', 2)
 
 const llamar = async (ruta, opciones = {}) => {
   const res = await fetch(`${base}${ruta}`, { ...opciones, headers: { 'content-type': 'application/json', 'x-api-key': clave } })
@@ -75,4 +75,4 @@ for (const [i, tanda] of tandas.entries()) {
   if (status !== 200) salir(`✗ Falló la tanda ${i + 1} (${guardados} lotes ya guardados antes): ${cuerpo.mensaje ?? cuerpo.error ?? `HTTP ${status}`}. Reejecuta: los ya guardados se omiten solos.`, 1)
   guardados += cuerpo.importados
 }
-console.log(`\n✓ Guardados ${guardados} lotes en GanApp. Aparecen en la app en ~1 minuto.`)
+console.log(`\n✓ Guardados ${guardados} lotes en GenApp. Aparecen en la app en ~1 minuto.`)

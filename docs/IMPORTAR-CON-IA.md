@@ -1,11 +1,11 @@
 # Importar ventas con IA (`/api/importar`)
 
-Cualquier IA (Claude, ChatGPT, Gemini, un script) puede cargar lotes de venta directo a GanApp sin que nadie los digite a mano.
+Cualquier IA (Claude, ChatGPT, Gemini, un script) puede cargar lotes de venta directo a GenApp sin que nadie los digite a mano.
 
 ## 1. Configuración (una sola vez)
 
-1. **Cuenta de servicio de Google** — en https://console.cloud.google.com → proyecto de GanApp → *APIs y servicios* → habilitar **Google Sheets API** → *Credenciales* → *Crear credenciales → Cuenta de servicio* → entrar a ella → *Claves → Agregar clave → JSON* (se descarga un archivo).
-2. **Compartir la hoja** — abre la hoja de Google de GanApp → *Compartir* → pega el correo de la cuenta de servicio (`...@...iam.gserviceaccount.com`) como **Editor**.
+1. **Cuenta de servicio de Google** — en https://console.cloud.google.com → proyecto de GenApp → *APIs y servicios* → habilitar **Google Sheets API** → *Credenciales* → *Crear credenciales → Cuenta de servicio* → entrar a ella → *Claves → Agregar clave → JSON* (se descarga un archivo).
+2. **Compartir la hoja** — abre la hoja de Google de GenApp → *Compartir* → pega el correo de la cuenta de servicio (`...@...iam.gserviceaccount.com`) como **Editor**.
 3. **Variables en Netlify** (*Site configuration → Environment variables*):
 
 | Variable | Valor |
@@ -15,7 +15,7 @@ Cualquier IA (Claude, ChatGPT, Gemini, un script) puede cargar lotes de venta di
 | `IMPORT_API_KEY` | Una clave larga inventada por ti (mínimo 24 caracteres) |
 
 4. Publicar el sitio otra vez (deploy). Para comprobar que quedó bien configurado, abre en el navegador o con terminal:
-   `GANAPP_URL=https://TU-SITIO.netlify.app GANAPP_API_KEY=TU_CLAVE node scripts/importar-ia.mjs --salud`
+   `GENAPP_URL=https://TU-SITIO.netlify.app GENAPP_API_KEY=TU_CLAVE node scripts/importar-ia.mjs --salud`
    Debe responder `"ok": true` y `"hoja_accesible": true`. Si dice que no, el mensaje indica qué falta.
 
 > La clave `IMPORT_API_KEY` es la llave de entrada: quien la tenga puede cargar lotes. No la publiques ni la pegues en chats públicos. Si se filtra, cámbiala en Netlify.
@@ -41,7 +41,7 @@ Reglas: todo o nada (si un lote falla no se guarda ninguno), los repetidos se om
 ## 3. Texto para pegarle a la IA
 
 ```
-Vas a cargar ventas de ganado a GanApp.
+Vas a cargar ventas de ganado a GenApp.
 Lee primero las instrucciones en: https://TU-SITIO.netlify.app/api/importar
 Mi clave (header x-api-key): PEGA_AQUI_LA_CLAVE
 

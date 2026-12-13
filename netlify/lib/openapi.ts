@@ -47,9 +47,9 @@ export function especificacionOpenAPI(origen: string): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'GanApp — Importación de lotes de venta',
+      title: 'GenApp — Importación de lotes de venta',
       version: '1.0.0',
-      description: 'Carga ventas de ganado (lotes) a GanApp. Flujo: POST con dryRun=true (valida y calcula, no escribe) → revisar → POST con dryRun=false. Todo o nada; los repetidos se omiten.',
+      description: 'Carga ventas de ganado (lotes) a GenApp. Flujo: POST con dryRun=true (valida y calcula, no escribe) → revisar → POST con dryRun=false. Todo o nada; los repetidos se omiten.',
     },
     servers: [{ url: origen }],
     paths: {

@@ -1,7 +1,7 @@
-# GanApp — Reglas Globales para todos los agentes
+# GenApp — Reglas Globales para todos los agentes
 
 ## PROYECTO
-- Nombre: GanApp (Panel Ganadero)
+- Nombre: GenApp (Panel Ganadero)
 - Ruta: /Users/victorhoyos/.gemini/antigravity/Scratch/panel-ganadero
 - Stack: React 19 + TypeScript + Vite + Tailwind 4 + Recharts
 - Deploy: Netlify (auto-deploy desde GitHub)

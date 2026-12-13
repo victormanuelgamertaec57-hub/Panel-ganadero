@@ -1,4 +1,4 @@
-# GanApp — Panel Ganadero
+# GenApp — Panel Ganadero
 
 > Aplicación de control de ventas de ganado. Esta sección es para agentes de IA que deben cargar ventas (lotes) automáticamente.
 
@@ -27,4 +27,4 @@
 
 ## Si tienes terminal
 
-`GANAPP_URL=https://<este-sitio> GANAPP_API_KEY=<clave> node scripts/importar-ia.mjs lotes.json` valida; agrega `--aplicar` para guardar.
+`GENAPP_URL=https://<este-sitio> GENAPP_API_KEY=<clave> node scripts/importar-ia.mjs lotes.json` valida; agrega `--aplicar` para guardar.

@@ -211,7 +211,7 @@ const Dashboard: React.FC = () => {
 
         <footer style={{ paddingTop: 16, borderTop: '1px solid var(--color-border)', textAlign: 'center' }}>
           <p style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <span>GanApp · Control Ganadero Inteligente</span>
+            <span>GenApp · Control Ganadero Inteligente</span>
             <span style={{ color: 'var(--color-border)' }}>·</span>
             <ConnectionIndicator />
           </p>

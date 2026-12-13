@@ -1,5 +1,5 @@
 /**
- * ImportadorExcel.tsx — Importador masivo de Excel para GanApp
+ * ImportadorExcel.tsx — Importador masivo de Excel para GenApp
  * Drag-and-drop, preview, validación, importación en lotes de 10, reporte de errores.
  */
 
