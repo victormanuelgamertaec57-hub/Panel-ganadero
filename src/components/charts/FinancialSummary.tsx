@@ -14,10 +14,15 @@ const LineTooltip = ({ active, payload, label }: { active?: boolean; payload?: {
 };
 
 export const FinancialSummary: React.FC = () => {
-  const { filteredVentas, ventas } = useApp();
+  const { filteredVentas, ventas, lotes, filteredLotes } = useApp();
 
-  const porKiloTotal   = filteredVentas.filter(v => v.modalidad_venta === 'por_kilo').reduce((s, v) => s + v.valor_total, 0);
-  const porCabezaTotal = filteredVentas.filter(v => v.modalidad_venta === 'por_cabeza').reduce((s, v) => s + v.valor_total, 0);
+  const animalesLotes = useMemo(() => filteredLotes.flatMap(l => l.animales ?? []), [filteredLotes]);
+  const lKilo   = animalesLotes.filter(a => a.modalidadPrecio === 'por_kg');
+  const lCabeza = animalesLotes.filter(a => a.modalidadPrecio === 'por_cabeza');
+  const porKiloTotal   = filteredVentas.filter(v => v.modalidad_venta === 'por_kilo').reduce((s, v) => s + v.valor_total, 0)
+    + lKilo.reduce((s, a) => s + a.subtotalCOP, 0);
+  const porCabezaTotal = filteredVentas.filter(v => v.modalidad_venta === 'por_cabeza').reduce((s, v) => s + v.valor_total, 0)
+    + lCabeza.reduce((s, a) => s + a.subtotalCOP, 0);
   const grandTotal     = porKiloTotal + porCabezaTotal;
 
   const byTipo = useMemo(() => {
@@ -27,8 +32,13 @@ export const FinancialSummary: React.FC = () => {
       map[v.tipo_animal].count += 1;
       map[v.tipo_animal].total += v.valor_total;
     });
+    animalesLotes.forEach(a => {
+      if (!map[a.categoriaAnimal]) map[a.categoriaAnimal] = { count: 0, total: 0 };
+      map[a.categoriaAnimal].count += a.cantidadCabezas;
+      map[a.categoriaAnimal].total += a.subtotalCOP;
+    });
     return Object.entries(map).sort((a, b) => b[1].total - a[1].total);
-  }, [filteredVentas]);
+  }, [filteredVentas, animalesLotes]);
 
   const kgEvolution = useMemo(() => {
     const map: Record<string, { sum: number; count: number }> = {};
@@ -38,9 +48,16 @@ export const FinancialSummary: React.FC = () => {
       map[key].sum += v.precio_por_kg!;
       map[key].count += 1;
     });
+    // Lotes: precio por kg = bruto / kg del lote
+    lotes.filter(l => (l.pesoTotalKg ?? 0) > 0).forEach(l => {
+      const key = getMonthKey(l.fecha);
+      if (!map[key]) map[key] = { sum: 0, count: 0 };
+      map[key].sum += (l.totalBrutoCOP ?? l.total_bruto ?? 0) / (l.pesoTotalKg as number);
+      map[key].count += 1;
+    });
     return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).slice(-6)
       .map(([key, { sum, count }]) => ({ name: monthLabel(key), value: Math.round(sum / count) }));
-  }, [ventas]);
+  }, [ventas, lotes]);
 
   const sectionTitle = (text: string) => (
     <h3 style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' as const, letterSpacing: '0.07em', marginBottom: 16 }}>{text}</h3>
@@ -56,8 +73,8 @@ export const FinancialSummary: React.FC = () => {
           {sectionTitle('Por modalidad de venta')}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {[
-              { label: 'Por kilo', value: porKiloTotal, count: filteredVentas.filter(v => v.modalidad_venta === 'por_kilo').length },
-              { label: 'Por cabeza', value: porCabezaTotal, count: filteredVentas.filter(v => v.modalidad_venta === 'por_cabeza').length },
+              { label: 'Por kilo', value: porKiloTotal, count: filteredVentas.filter(v => v.modalidad_venta === 'por_kilo').length + lKilo.reduce((s, a) => s + a.cantidadCabezas, 0) },
+              { label: 'Por cabeza', value: porCabezaTotal, count: filteredVentas.filter(v => v.modalidad_venta === 'por_cabeza').length + lCabeza.reduce((s, a) => s + a.cantidadCabezas, 0) },
             ].map(({ label, value, count }) => {
               const pct = grandTotal > 0 ? (value / grandTotal) * 100 : 0;
               return (

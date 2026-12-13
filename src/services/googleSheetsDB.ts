@@ -114,6 +114,17 @@ const loteToRow = (l: Lote): string[] => [
   l.registradoPor ?? '',
 ];
 
+/** Deja la fecha como AAAA-MM-DD aunque en la hoja esté como 15/03/2026, 15-3-26 o 2026/3/15. */
+export const normalizarFecha = (v: string | undefined): string => {
+  const t = (v ?? '').trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t
+  let m = t.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/)
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})/)
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  return t
+}
+
 const rowToLote = (row: string[]): Lote => {
   const [
     id, fecha, nombreLote, comprador, razonVenta,
@@ -123,7 +134,7 @@ const rowToLote = (row: string[]): Lote => {
 
   return {
     id,
-    fecha,
+    fecha: normalizarFecha(fecha),
     nombreLote,
     nombre_lote: nombreLote,
     comprador,

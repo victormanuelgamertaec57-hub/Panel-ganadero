@@ -1,9 +1,10 @@
 import React from 'react';
-import { DollarSign, Beef, Scale, Trophy } from 'lucide-react';
+import { DollarSign, Beef, Scale, Trophy, Wallet } from 'lucide-react';
+import type { Lote } from '../../types';
 import { KPICard } from './KPICard';
 import { useApp } from '../../context';
 import { formatCOP } from '../../utils/formatters';
-import { filterByDateRange, percentChange } from '../../utils/calculations';
+import { filterByDateRange, filterLotesByDateRange, percentChange } from '../../utils/calculations';
 import { getMonthKey } from '../../utils/formatters';
 
 const getPreviousPeriod = (from: string, to: string) => {
@@ -15,42 +16,58 @@ const getPreviousPeriod = (from: string, to: string) => {
   return { from: prevFrom.toISOString().split('T')[0], to: prevTo.toISOString().split('T')[0] };
 };
 
+const sumaLotes = (ls: Lote[]) => ({
+  bruto:  ls.reduce((s, l) => s + (l.totalBrutoCOP ?? l.total_bruto ?? 0), 0),
+  neto:   ls.reduce((s, l) => s + (l.totalNetoCOP ?? l.total_neto ?? 0), 0),
+  cabezas: ls.reduce((s, l) => s + (l.totalCabezas ?? 0), 0),
+  kg:     ls.reduce((s, l) => s + (l.pesoTotalKg ?? 0), 0),
+});
+
 export const KPIRow: React.FC = () => {
-  const { ventas, filteredVentas, dateRange } = useApp();
+  const { ventas, filteredVentas, lotes, filteredLotes, dateRange } = useApp();
 
-  const prev      = getPreviousPeriod(dateRange.from, dateRange.to);
+  const prev       = getPreviousPeriod(dateRange.from, dateRange.to);
   const prevVentas = filterByDateRange(ventas, prev.from, prev.to);
+  const prevLotes  = filterLotesByDateRange(lotes, prev.from, prev.to);
 
-  const totalActual   = filteredVentas.reduce((s, v) => s + v.valor_total, 0);
-  const totalAnterior = prevVentas.reduce((s, v) => s + v.valor_total, 0);
+  // Total vendido = lotes (bruto) + ventas individuales
+  const L = sumaLotes(filteredLotes);
+  const totalActual   = L.bruto + filteredVentas.reduce((s, v) => s + v.valor_total, 0);
+  const totalAnterior = sumaLotes(prevLotes).bruto + prevVentas.reduce((s, v) => s + v.valor_total, 0);
   const pctTotal      = percentChange(totalActual, totalAnterior);
 
-  const countActual  = filteredVentas.length;
-  const countPorTipo = filteredVentas.reduce<Record<string, number>>((acc, v) => {
-    acc[v.tipo_animal] = (acc[v.tipo_animal] ?? 0) + 1; return acc;
-  }, {});
-  const tipoTop = Object.entries(countPorTipo).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const countActual = L.cabezas + filteredVentas.length;
+  const subAnimales = [
+    filteredLotes.length > 0 ? `${filteredLotes.length} lote${filteredLotes.length !== 1 ? 's' : ''}` : '',
+    filteredVentas.length > 0 ? `${filteredVentas.length} individual${filteredVentas.length !== 1 ? 'es' : ''}` : '',
+  ].filter(Boolean).join(' · ') || 'Sin ventas en el período';
 
+  // Precio por kilo: lotes con peso (promedio ponderado) + ventas individuales por kilo
   const porKilo = filteredVentas.filter(v => v.modalidad_venta === 'por_kilo' && v.precio_por_kg);
-  const avgKg   = porKilo.length > 0 ? porKilo.reduce((s, v) => s + (v.precio_por_kg ?? 0), 0) / porKilo.length : 0;
+  const lotesConKg = filteredLotes.filter(l => (l.pesoTotalKg ?? 0) > 0);
+  const kgLotes = lotesConKg.reduce((s, l) => s + (l.pesoTotalKg ?? 0), 0);
+  const brutoLotesKg = lotesConKg.reduce((s, l) => s + (l.totalBrutoCOP ?? l.total_bruto ?? 0), 0);
+  const avgKg = kgLotes > 0 ? brutoLotesKg / kgLotes
+    : porKilo.length > 0 ? porKilo.reduce((s, v) => s + (v.precio_por_kg ?? 0), 0) / porKilo.length : 0;
 
-  const masCaroVenta = filteredVentas.reduce<typeof filteredVentas[0] | null>(
-    (top, v) => (!top || v.valor_total > top.valor_total ? v : top), null
-  );
+  const netoPromLote = filteredLotes.length > 0 ? L.neto / filteredLotes.length : 0;
+  const mejorLote = filteredLotes.reduce<Lote | null>(
+    (top, l) => (!top || (l.totalNetoCOP ?? l.total_neto ?? 0) > (top.totalNetoCOP ?? top.total_neto ?? 0) ? l : top), null);
 
   // Sparkline: monthly totals last 6 months
   const monthlyTotals = React.useMemo(() => {
     const map: Record<string, number> = {};
     ventas.forEach(v => { const k = getMonthKey(v.fecha); map[k] = (map[k] ?? 0) + v.valor_total; });
+    lotes.forEach(l => { const k = getMonthKey(l.fecha); map[k] = (map[k] ?? 0) + (l.totalBrutoCOP ?? l.total_bruto ?? 0); });
     return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).slice(-6).map(([, v]) => v);
-  }, [ventas]);
+  }, [ventas, lotes]);
 
   return (
     <div className="kpi-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16 }}>
       <KPICard
         icon={<DollarSign size={20} />}
         bgIcon={<DollarSign size={20} />}
-        label="Total recaudado"
+        label="Total vendido (bruto)"
         value={formatCOP(totalActual)}
         subtext={pctTotal !== null
           ? `${pctTotal >= 0 ? '+' : ''}${pctTotal.toFixed(1)}% vs período anterior`
@@ -63,26 +80,35 @@ export const KPIRow: React.FC = () => {
         icon={<Beef size={20} />}
         bgIcon={<Beef size={20} />}
         label="Animales vendidos"
-        value={String(countActual)}
-        subtext={tipoTop.length > 0
-          ? tipoTop.map(([t, n]) => `${n} ${t}`).join(' · ')
-          : 'Sin ventas en el período'}
+        value={countActual.toLocaleString('es-CO')}
+        subtext={subAnimales}
       />
       <KPICard
         icon={<Scale size={20} />}
         bgIcon={<Scale size={20} />}
         label="Precio prom. / kg"
-        value={porKilo.length > 0 ? formatCOP(Math.round(avgKg)) : '—'}
-        subtext={`Basado en ${porKilo.length} venta${porKilo.length !== 1 ? 's' : ''} por kilo`}
+        value={avgKg > 0 ? formatCOP(Math.round(avgKg)) : '—'}
+        subtext={kgLotes > 0
+          ? `Promedio de ${filteredLotes.length} lote${filteredLotes.length !== 1 ? 's' : ''} · ${Math.round(kgLotes).toLocaleString('es-CO')} kg`
+          : `Basado en ${porKilo.length} venta${porKilo.length !== 1 ? 's' : ''} por kilo`}
+      />
+      <KPICard
+        icon={<Wallet size={20} />}
+        bgIcon={<Wallet size={20} />}
+        label="Neto promedio por lote"
+        value={filteredLotes.length > 0 ? formatCOP(Math.round(netoPromLote)) : '—'}
+        subtext={filteredLotes.length > 0
+          ? `Neto total ${formatCOP(L.neto)} (después de gastos)`
+          : 'Sin lotes en el período'}
       />
       <KPICard
         icon={<Trophy size={20} />}
         bgIcon={<Trophy size={20} />}
-        label="Animal más caro"
-        value={masCaroVenta ? formatCOP(masCaroVenta.valor_total) : '—'}
-        subtext={masCaroVenta
-          ? `${masCaroVenta.nombre_o_identificador} · ${masCaroVenta.tipo_animal}`
-          : 'Sin ventas en el período'}
+        label="Mejor lote"
+        value={mejorLote ? formatCOP(mejorLote.totalNetoCOP ?? mejorLote.total_neto ?? 0) : '—'}
+        subtext={mejorLote
+          ? `${mejorLote.nombreLote || mejorLote.nombre_lote} · ${mejorLote.fecha}`
+          : 'Sin lotes en el período'}
       />
     </div>
   );

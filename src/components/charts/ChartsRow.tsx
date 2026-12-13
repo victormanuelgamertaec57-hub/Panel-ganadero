@@ -51,30 +51,41 @@ const axisStyle = { fontSize: 11, fill: '#555A7A', fontFamily: 'DM Sans' };
 const cardTitle: React.CSSProperties = { fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-secondary)', marginBottom: 16, textTransform: 'uppercase' as const, letterSpacing: '0.07em' };
 
 export const ChartsRow: React.FC = () => {
-  const { filteredVentas, ventas } = useApp();
+  const { filteredVentas, ventas, lotes, filteredLotes } = useApp();
 
   const monthlyData = React.useMemo(() => {
     const map: Record<string, number> = {};
     ventas.forEach(v => { const k = getMonthKey(v.fecha); map[k] = (map[k] ?? 0) + v.valor_total; });
+    lotes.forEach(l => { const k = getMonthKey(l.fecha); map[k] = (map[k] ?? 0) + (l.totalBrutoCOP ?? l.total_bruto ?? 0); });
     return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).slice(-12)
       .map(([key, value]) => ({ name: monthLabel(key), value }));
-  }, [ventas]);
+  }, [ventas, lotes]);
 
   const razonData = React.useMemo(() => {
     const map: Record<string, number> = {};
     filteredVentas.forEach(v => { map[v.razon_venta] = (map[v.razon_venta] ?? 0) + v.valor_total; });
+    filteredLotes.forEach(l => {
+      const r = l.razonVenta || l.razon_venta || 'Sin razón';
+      map[r] = (map[r] ?? 0) + (l.totalBrutoCOP ?? l.total_bruto ?? 0);
+    });
     const total = Object.values(map).reduce((s, x) => s + x, 0);
     return Object.entries(map).sort((a, b) => b[1] - a[1])
       .map(([name, value]) => ({ name, value, percent: total > 0 ? value / total : 0 }));
-  }, [filteredVentas]);
+  }, [filteredVentas, filteredLotes]);
 
   const destinoData = React.useMemo(() => {
     const map: Record<string, number> = {};
     filteredVentas.forEach(v => { map[v.destino_dinero] = (map[v.destino_dinero] ?? 0) + v.valor_total; });
+    filteredLotes.forEach(l => {
+      (l.distribucion ?? []).forEach(d => {
+        const k = d.beneficiario || d.concepto || 'Sin destino';
+        map[k] = (map[k] ?? 0) + (d.valorCOP ?? 0);
+      });
+    });
     const total = Object.values(map).reduce((s, x) => s + x, 0);
     return Object.entries(map).sort((a, b) => b[1] - a[1])
       .map(([name, value]) => ({ name, value, percent: total > 0 ? value / total : 0 }));
-  }, [filteredVentas]);
+  }, [filteredVentas, filteredLotes]);
 
   return (
     <div className="charts-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
