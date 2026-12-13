@@ -115,7 +115,7 @@ async function salud(): Promise<Response> {
     const faltan = Object.keys(ENCABEZADOS).filter(t => !titulos.includes(t))
     return json({ ok: true, variables, hoja_accesible: true, hojas_existentes: titulos, hojas_por_crear: faltan, nota: faltan.length ? 'Las hojas que faltan se crean solas en la primera importación real.' : undefined })
   } catch (e) {
-    return json({ ok: false, variables, hoja_accesible: false, error: (e as Error).message }, 502)
+    return json({ ok: false, variables, hoja_accesible: false, largo_id_hoja: (process.env.GOOGLE_SHEET_ID ?? '').length, id_con_espacios: (process.env.GOOGLE_SHEET_ID ?? '') !== (process.env.GOOGLE_SHEET_ID ?? '').trim(), error: (e as Error).message }, 502)
   }
 }
 

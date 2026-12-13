@@ -65,7 +65,9 @@ export class HojaGoogle {
       const detalle = res.status === 403 || res.status === 404
         ? ' (¿compartiste la hoja con el correo de la cuenta de servicio como Editor?)'
         : ''
-      throw new Error(`Google Sheets respondió ${res.status}${detalle}`)
+      let motivo = ''
+      try { motivo = ` — ${((await res.json()) as { error?: { message?: string } }).error?.message ?? ''}` } catch { /* sin detalle */ }
+      throw new Error(`Google Sheets respondió ${res.status}${detalle}${motivo}`)
     }
     return (await res.json()) as T
   }
