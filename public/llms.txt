@@ -1,0 +1,30 @@
+# GanApp — Panel Ganadero
+
+> Aplicación de control de ventas de ganado. Esta sección es para agentes de IA que deben cargar ventas (lotes) automáticamente.
+
+## Importar lotes de venta
+
+- API: POST /api/importar (JSON). Requiere el header `x-api-key` con la clave que entrega el dueño. No pidas ni inventes la clave.
+- Instrucciones y esquema (sin clave): GET /api/importar
+- Especificación OpenAPI 3.1 (sin clave): GET /api/importar?formato=openapi
+- Estado del servidor (con clave): GET /api/importar?salud=1
+
+## Flujo obligatorio
+
+1. Convierte los datos del usuario (Excel, PDF, fotos, texto) al JSON del esquema. Si falta un dato (peso, precio, fecha), pregunta; no lo inventes.
+2. Envía POST con `"dryRun": true` (es el valor por defecto): valida y calcula, NO guarda nada.
+3. Muestra al usuario el resumen (lotes, cabezas, total bruto y neto, advertencias, duplicados) y espera su confirmación.
+4. Con la confirmación, reenvía lo mismo con `"dryRun": false`.
+
+## Reglas
+
+- Todo o nada: si un lote tiene errores no se guarda ninguno; corrige y reenvía.
+- Reenviar es seguro: un lote con misma fecha + nombreLote + comprador + total bruto se omite.
+- Máximo 100 lotes por petición; divide los envíos grandes.
+- No envíes totales: cabezas, peso, bruto, gastos y neto se calculan solos.
+- Categorías válidas: Novillo Pesado, Novillo Caído, Novillo Levante, Hembra Buena, Hembra Regular, Hembra de Descarte, Macho Cebú, Hembra Brahman, Toro Reproductor.
+- Fechas: YYYY-MM-DD. Valores en pesos colombianos (COP).
+
+## Si tienes terminal
+
+`GANAPP_URL=https://<este-sitio> GANAPP_API_KEY=<clave> node scripts/importar-ia.mjs lotes.json` valida; agrega `--aplicar` para guardar.

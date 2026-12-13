@@ -54,10 +54,13 @@ export function aNumero(v: unknown): number | undefined {
   if (typeof v !== 'string') return undefined
   const s = v.replace(/COP|\$|\s/gi, '')
   if (s === '') return undefined
-  // 1.500.000 o 1,500,000 → miles; 1.500,50 → decimal con coma
-  let limpio = s
-  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) limpio = s.replace(/[.,]/g, '')
-  else limpio = s.replace(/,/g, '.')
+  // Colombia usa punto de miles y coma decimal: "1.500.000", "1.500,50"; también se acepta "1,500,000" y "8.5".
+  let limpio: string
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) limpio = s.replace(/[.,]/g, '') // solo separadores de miles
+  else if (s.includes('.') && s.includes(',')) {
+    const decimalEsComa = s.lastIndexOf(',') > s.lastIndexOf('.')
+    limpio = decimalEsComa ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')
+  } else limpio = s.replace(',', '.')
   const n = Number(limpio)
   return Number.isFinite(n) ? n : undefined
 }

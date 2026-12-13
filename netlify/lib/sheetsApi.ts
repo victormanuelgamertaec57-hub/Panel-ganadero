@@ -70,21 +70,37 @@ export class HojaGoogle {
     return (await res.json()) as T
   }
 
-  /** Crea las hojas que falten, con sus encabezados (igual que initSheets de la app). */
-  async asegurarHojas(encabezados: Record<string, string[]>): Promise<void> {
+  /** Nombres de las pestañas de la hoja de cálculo (también sirve para comprobar el acceso). */
+  async titulos(): Promise<string[]> {
     const info = await this.llamar<{ sheets: { properties: { title: string } }[] }>('?fields=sheets.properties.title')
-    const existentes = new Set(info.sheets.map(s => s.properties.title))
+    return info.sheets.map(s => s.properties.title)
+  }
+
+  /**
+   * Crea las hojas que falten con sus encabezados (igual que initSheets de la app) y escribe el
+   * encabezado en las hojas que existen pero están vacías. Sin encabezado, la app (que lee desde
+   * la fila 2) no vería la primera fila importada.
+   */
+  async asegurarHojas(encabezados: Record<string, string[]>): Promise<void> {
+    const existentes = new Set(await this.titulos())
     const faltan = Object.keys(encabezados).filter(t => !existentes.has(t))
-    if (faltan.length === 0) return
-    await this.llamar(':batchUpdate', {
-      method: 'POST',
-      body: JSON.stringify({ requests: faltan.map(title => ({ addSheet: { properties: { title } } })) }),
-    })
+    if (faltan.length > 0) {
+      await this.llamar(':batchUpdate', {
+        method: 'POST',
+        body: JSON.stringify({ requests: faltan.map(title => ({ addSheet: { properties: { title } } })) }),
+      })
+    }
+    const sinEncabezado = [...faltan]
+    for (const t of Object.keys(encabezados).filter(t => existentes.has(t))) {
+      const a1 = await this.leer(t, 'A1:A1')
+      if (a1.length === 0 || !a1[0]?.[0]) sinEncabezado.push(t)
+    }
+    if (sinEncabezado.length === 0) return
     await this.llamar('/values:batchUpdate', {
       method: 'POST',
       body: JSON.stringify({
         valueInputOption: 'RAW',
-        data: faltan.map(t => ({ range: `'${t}'!A1`, values: [encabezados[t]] })),
+        data: sinEncabezado.map(t => ({ range: `'${t}'!A1`, values: [encabezados[t]] })),
       }),
     })
   }

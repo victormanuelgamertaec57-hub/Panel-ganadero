@@ -13,12 +13,22 @@ import {
   type LoteNormalizado,
 } from '../lib/lotes.ts'
 import { HojaGoogle, leerCuentaServicio } from '../lib/sheetsApi.ts'
+import { especificacionOpenAPI } from '../lib/openapi.ts'
+
+// Sin cookies: la seguridad es la clave en el header, así que se permite llamar desde cualquier origen (agentes web).
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'content-type, x-api-key, authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+}
 
 const json = (cuerpo: unknown, status = 200): Response =>
   new Response(JSON.stringify(cuerpo, null, 2), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS },
   })
+
+const MIN_LARGO_CLAVE = 24
 
 const clavesIguales = (a: string, b: string): boolean => {
   const x = Buffer.from(a)
@@ -48,6 +58,7 @@ const EJEMPLO = {
 function instrucciones(): unknown {
   return {
     servicio: 'GanApp / Panel Ganadero — importación de lotes de venta',
+    descubrimiento: { openapi: '/api/importar?formato=openapi', salud_con_clave: '/api/importar?salud=1', llms_txt: '/llms.txt' },
     como_usar: [
       '1) Arma el JSON con los lotes (un lote = una venta de ganado, con sus líneas de animales, gastos y distribución).',
       '2) Envía POST a esta misma URL con el header x-api-key y "dryRun": true. No escribe nada: solo valida y calcula.',
@@ -74,16 +85,53 @@ function instrucciones(): unknown {
   }
 }
 
-export default async (req: Request): Promise<Response> => {
-  if (req.method === 'GET') return json(instrucciones())
-  if (req.method !== 'POST') return json({ ok: false, error: 'Método no permitido. Usa GET o POST.' }, 405)
-
-  // ── Autenticación ──
+/** Devuelve una respuesta de error si la clave falta o es inválida; null si todo bien. */
+function verificarClave(req: Request): Response | null {
   const claveEsperada = process.env.IMPORT_API_KEY
   if (!claveEsperada) return json({ ok: false, error: 'El servidor no tiene IMPORT_API_KEY configurada.' }, 503)
+  if (claveEsperada.length < MIN_LARGO_CLAVE) return json({ ok: false, error: `IMPORT_API_KEY es demasiado corta (mínimo ${MIN_LARGO_CLAVE} caracteres).` }, 503)
   const auth = req.headers.get('authorization')
-  const claveRecibida = req.headers.get('x-api-key') ?? (auth?.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '')
-  if (!claveRecibida || !clavesIguales(claveRecibida, claveEsperada)) return json({ ok: false, error: 'Clave inválida o ausente (header x-api-key).' }, 401)
+  const recibida = req.headers.get('x-api-key') ?? (auth?.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '')
+  if (!recibida || !clavesIguales(recibida, claveEsperada)) return json({ ok: false, error: 'Clave inválida o ausente (header x-api-key).' }, 401)
+  return null
+}
+
+function abrirHoja(): HojaGoogle {
+  const sheetId = process.env.GOOGLE_SHEET_ID
+  if (!sheetId) throw new Error('Falta la variable GOOGLE_SHEET_ID')
+  return new HojaGoogle(leerCuentaServicio(process.env.GOOGLE_SERVICE_ACCOUNT_JSON), sheetId)
+}
+
+/** Chequeo de configuración: dice qué variables faltan y si la cuenta de servicio llega a la hoja. */
+async function salud(): Promise<Response> {
+  const variables = {
+    IMPORT_API_KEY: !!process.env.IMPORT_API_KEY && process.env.IMPORT_API_KEY.length >= MIN_LARGO_CLAVE,
+    GOOGLE_SERVICE_ACCOUNT_JSON: !!process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
+    GOOGLE_SHEET_ID: !!process.env.GOOGLE_SHEET_ID,
+  }
+  if (!Object.values(variables).every(Boolean)) return json({ ok: false, variables, hoja_accesible: false, error: 'Faltan variables de entorno en Netlify.' }, 503)
+  try {
+    const titulos = await abrirHoja().titulos()
+    const faltan = Object.keys(ENCABEZADOS).filter(t => !titulos.includes(t))
+    return json({ ok: true, variables, hoja_accesible: true, hojas_existentes: titulos, hojas_por_crear: faltan, nota: faltan.length ? 'Las hojas que faltan se crean solas en la primera importación real.' : undefined })
+  } catch (e) {
+    return json({ ok: false, variables, hoja_accesible: false, error: (e as Error).message }, 502)
+  }
+}
+
+export default async (req: Request): Promise<Response> => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+
+  if (req.method === 'GET') {
+    const url = new URL(req.url)
+    if (url.searchParams.get('salud') === '1') return verificarClave(req) ?? (await salud())
+    if (url.searchParams.get('formato') === 'openapi') return json(especificacionOpenAPI(url.origin))
+    return json(instrucciones())
+  }
+  if (req.method !== 'POST') return json({ ok: false, error: 'Método no permitido. Usa GET o POST.' }, 405)
+
+  const sinAcceso = verificarClave(req)
+  if (sinAcceso) return sinAcceso
 
   // ── Cuerpo ──
   let cuerpo: unknown
@@ -109,9 +157,7 @@ export default async (req: Request): Promise<Response> => {
   // ── Conexión a la hoja ──
   let hoja: HojaGoogle
   try {
-    const sheetId = process.env.GOOGLE_SHEET_ID
-    if (!sheetId) throw new Error('Falta la variable GOOGLE_SHEET_ID')
-    hoja = new HojaGoogle(leerCuentaServicio(process.env.GOOGLE_SERVICE_ACCOUNT_JSON), sheetId)
+    hoja = abrirHoja()
   } catch (e) {
     return json({ ok: false, error: (e as Error).message }, 503)
   }
