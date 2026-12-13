@@ -189,7 +189,7 @@ interface ResumenImport {
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export const ImportadorExcel: React.FC = () => {
-  const { addLote, addToast } = useApp();
+  const { addLotes, addToast } = useApp();
 
   const [estado, setEstado] = useState<EstadoImport>('idle');
   const [archivoNombre, setArchivoNombre] = useState('');
@@ -256,7 +256,7 @@ export const ImportadorExcel: React.FC = () => {
     e.target.value = '';
   };
 
-  // ── Importación en lotes de 10 ─────────────────────────────────────────────
+  // ── Importación por tandas (una sola escritura por hoja en cada tanda) ──────
 
   const confirmarImportacion = useCallback(async () => {
     if (!datos) return;
@@ -266,42 +266,47 @@ export const ImportadorExcel: React.FC = () => {
 
     const lotes = datos.lotes;
     const total = lotes.length;
-    const BATCH = 10;
+    const TANDA = 50; // 4 escrituras por tanda: 200 lotes = 16 llamadas, muy por debajo de la cuota de Google
+    const totalTandas = Math.max(1, Math.ceil(total / TANDA));
     let exitosos = 0;
     const erroresFila: string[] = [];
 
-    for (let i = 0; i < total; i += BATCH) {
-      const batch = lotes.slice(i, i + BATCH);
+    for (let i = 0; i < total; i += TANDA) {
+      const tanda = lotes.slice(i, i + TANDA);
+      setProgresoLabel(`Guardando tanda ${Math.floor(i / TANDA) + 1} de ${totalTandas} en Google Sheets…`);
 
-      for (const rawLote of batch) {
+      const convertidos: Omit<Lote, 'id'>[] = [];
+      for (const rawLote of tanda) {
         try {
-          const loteData = rawLoteToLote(rawLote);
-          addLote(loteData);
-          exitosos++;
+          convertidos.push(rawLoteToLote(rawLote));
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Error desconocido';
           erroresFila.push(`Fila ${rawLote._filaExcel ?? '?'} (${rawLote.nombreLote}): ${msg}`);
         }
       }
 
-      const pct = Math.min(((i + batch.length) / total) * 100, 100);
-      setProgreso(pct);
-      setProgresoLabel(`Importando lote ${Math.ceil((i + BATCH) / BATCH)} de ${Math.ceil(total / BATCH)}…`);
+      const r = await addLotes(convertidos);
+      exitosos += r.guardados;
+      if (r.error) {
+        erroresFila.push(`Tanda ${Math.floor(i / TANDA) + 1} (${convertidos.length} lotes) no se guardó: ${r.error}`);
+        // Si falla la conexión no tiene sentido seguir: el resto tampoco se guardaría
+        setProgreso(100);
+        break;
+      }
 
-      // Pequeña pausa para no bloquear el hilo de UI
-      await new Promise(r => setTimeout(r, 50));
+      setProgreso(Math.min(((i + tanda.length) / total) * 100, 100));
     }
 
-    setResumen({ exitosos, fallidos: erroresFila.length, total, erroresFila });
+    setResumen({ exitosos, fallidos: total - exitosos, total, erroresFila });
     setEstado('finalizado');
 
     if (exitosos > 0) {
-      addToast('success', `✅ ${exitosos} lote${exitosos !== 1 ? 's' : ''} importado${exitosos !== 1 ? 's' : ''} correctamente`);
+      addToast('success', `✅ ${exitosos} lote${exitosos !== 1 ? 's' : ''} guardado${exitosos !== 1 ? 's' : ''} en Google Sheets`);
     }
-    if (erroresFila.length > 0) {
-      addToast('warning', `⚠️ ${erroresFila.length} lote${erroresFila.length !== 1 ? 's' : ''} con errores`);
+    if (exitosos < total) {
+      addToast('warning', `⚠️ ${total - exitosos} lote${total - exitosos !== 1 ? 's' : ''} sin guardar`);
     }
-  }, [datos, addLote, addToast]);
+  }, [datos, addLotes, addToast]);
 
   // ── Descargar reporte de errores ───────────────────────────────────────────
 

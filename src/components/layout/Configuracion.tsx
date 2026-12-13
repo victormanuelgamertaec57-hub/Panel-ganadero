@@ -4,7 +4,7 @@ import { useApp } from '../../context';
 import { formatRelativeTime } from '../../utils/formatters';
 
 export const Configuracion: React.FC = () => {
-  const { sheetsConfig, sync, connectSheets, disconnectSheets, triggerSync } = useApp();
+  const { sheetsConfig, sync, connectSheets, disconnectSheets, triggerSync, estado, isLoading } = useApp();
   const [spreadsheetId, setSpreadsheetId] = useState(sheetsConfig.spreadsheetId ?? '');
   const [connecting, setConnecting] = useState(false);
 
@@ -74,6 +74,23 @@ export const Configuracion: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+              {estado !== 'conectado' && (
+                <div style={{ padding: '12px 14px', borderRadius: 8, backgroundColor: 'rgba(232,168,56,0.1)', border: '1px solid rgba(232,168,56,0.35)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <AlertCircle size={16} color="#E8A838" style={{ flexShrink: 0 }} />
+                  <p style={{ flex: 1, minWidth: 200, fontSize: '0.8rem', color: '#E8A838', lineHeight: 1.5 }}>
+                    La sesión de Google no está activa (dura 1 hora y se cierra al cerrar la pestaña). Mientras tanto la app no lee ni guarda en la hoja.
+                  </p>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => connectSheets(sheetsConfig.spreadsheetId)}
+                    disabled={isLoading || !hasClientId}
+                    style={{ gap: 7 }}
+                  >
+                    <Link2 size={15} /> {isLoading ? 'Conectando…' : 'Renovar sesión de Google'}
+                  </button>
+                </div>
+              )}
 
               {sync.status === 'error' && sync.error && (
                 <div style={{ padding: '12px 14px', borderRadius: 8, backgroundColor: 'rgba(224,92,92,0.1)', border: '1px solid rgba(224,92,92,0.3)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>

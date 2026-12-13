@@ -53,7 +53,7 @@ export function fechaAISO(raw: string | number | undefined): string {
   const s = String(raw).trim();
 
   // DD/MM/AAAA o DD-MM-AAAA
-  const matchDMY = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  const matchDMY = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (matchDMY) {
     const [, d, m, y] = matchDMY;
     return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
@@ -313,15 +313,27 @@ export async function parsearExcelGanapp(file: File): Promise<DatosImportacion> 
   // Asociar gastos y distribución a lotes por nombre
   for (const lote of lotes) {
     const key = lote.nombreLote;
-    const gastosLote = gastosPorLote.get(key) ?? gastosPorLote.get('__sin_lote__') ?? [];
-    const distLote = distPorLote.get(key) ?? distPorLote.get('__sin_lote__') ?? [];
+    // Solo lo que pertenece al lote por nombre. Antes los registros sin lote se copiaban a TODOS
+    // los lotes sin gastos propios, inflando gastos y distribución.
+    const gastosLote = gastosPorLote.get(key) ?? [];
+    const distLote = distPorLote.get(key) ?? [];
     lote.gastos = gastosLote;
     lote.distribucion = distLote;
   }
 
-  // Gastos sin lote asociado → advertencia
+  // Registros sin lote asociado → advertencia (no se asignan a ningún lote)
   if (gastosPorLote.has('__sin_lote__')) {
-    advertencias.push(`${gastosPorLote.get('__sin_lote__')!.length} gastos sin lote identificado`);
+    advertencias.push(`${gastosPorLote.get('__sin_lote__')!.length} gastos sin lote identificado (no se importarán)`);
+  }
+  if (distPorLote.has('__sin_lote__')) {
+    advertencias.push(`${distPorLote.get('__sin_lote__')!.length} pagos de distribución sin lote identificado (no se importarán)`);
+  }
+  // Nombres de lote en Gastos/Distribución que no existen en Ventas
+  const nombresLotes = new Set(lotes.map(l => l.nombreLote));
+  for (const [clave, arr] of [...gastosPorLote, ...distPorLote]) {
+    if (clave !== '__sin_lote__' && !nombresLotes.has(clave)) {
+      advertencias.push(`"${clave}" aparece en Gastos/Distribución (${arr.length} filas) pero no existe en Ventas`);
+    }
   }
 
   return {

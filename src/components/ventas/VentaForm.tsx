@@ -27,13 +27,24 @@ const EMPTY_FORM = {
 };
 type FormState = typeof EMPTY_FORM;
 
+/** Definido fuera de VentaForm: si se declara dentro, React lo recrea en cada tecla y el input pierde el foco. */
+const Field: React.FC<{ label: string; required?: boolean; error?: string; children: React.ReactNode }> = ({ label, required, error, children }) => (
+  <div>
+    <label className="form-label">{label}{required && <span className="required">*</span>}</label>
+    {children}
+    {error && <p style={{ fontSize: '0.72rem', color: 'var(--color-danger-light)', marginTop: 4 }}>{error}</p>}
+  </div>
+);
+
 export const VentaForm: React.FC<VentaFormProps> = ({ editingVenta, onClose }) => {
   const { addVenta, updateVenta } = useApp();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Sincroniza el formulario con la venta que se edita (patrón intencional: props → estado local).
   useEffect(() => {
     if (editingVenta) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm({
         fecha: editingVenta.fecha,
         nombre_o_identificador: editingVenta.nombre_o_identificador,
@@ -101,14 +112,6 @@ export const VentaForm: React.FC<VentaFormProps> = ({ editingVenta, onClose }) =
   const isValid = form.nombre_o_identificador.trim()
     && Number(form.peso_kg) > 0
     && (form.modalidad_venta === 'por_kilo' ? Number(form.precio_por_kg) > 0 : Number(form.precio_por_cabeza) > 0);
-
-  const Field: React.FC<{ label: string; required?: boolean; error?: string; children: React.ReactNode }> = ({ label, required, error, children }) => (
-    <div>
-      <label className="form-label">{label}{required && <span className="required">*</span>}</label>
-      {children}
-      {error && <p style={{ fontSize: '0.72rem', color: 'var(--color-danger-light)', marginTop: 4 }}>{error}</p>}
-    </div>
-  );
 
   return (
     <div className="modal-overlay animate-overlay-in" onClick={onClose}>

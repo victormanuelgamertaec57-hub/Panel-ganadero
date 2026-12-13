@@ -19,6 +19,7 @@ export const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','
 
 export const CACHE_TTL_MINUTOS = 10
 export const MAX_REINTENTOS_API = 3
+export const SYNC_INTERVALO_MS = 50_000
 export const REGISTROS_POR_PAGINA = 20
 export const LOTE_IMPORTACION_SIZE = 10
 

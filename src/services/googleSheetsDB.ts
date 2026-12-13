@@ -1,6 +1,7 @@
 import { HOJAS_SHEETS, CACHE_TTL_MINUTOS, MAX_REINTENTOS_API } from '../constants';
 import type { Lote, KPIs, AnimalLote, GastoLote, DistribucionDinero } from '../types';
 import { cache } from './cache';
+import { asegurarGapi, SesionGoogleVencida } from './gapiClient';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -62,9 +63,11 @@ async function withRetry<T>(
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
+      await asegurarGapi(); // carga gapi y entrega el token vigente
       return await fn();
     } catch (err) {
       lastError = err;
+      if (err instanceof SesionGoogleVencida) throw err; // reintentar no sirve
       if (attempt < retries) {
         const delay = Math.pow(2, attempt) * 500; // 500ms, 1s, 2s
         await new Promise(res => setTimeout(res, delay));
@@ -74,9 +77,15 @@ async function withRetry<T>(
   throw lastError;
 }
 
-/** Generate a unique ID: timestamp + 4-char random hex. */
-const newId = (): string =>
-  `${Date.now()}-${Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0')}`;
+/** Generate a unique ID: timestamp + 8-char random hex (4 chars colisionaban al crear cientos de lotes en el mismo milisegundo). */
+const newId = (): string => {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return `${Date.now()}-${buf[0].toString(16).padStart(8, '0')}`;
+};
+
+/** Rango A1 con el nombre de hoja entre comillas (obligatorio si tiene espacios o tildes). */
+const rango = (hoja: string, celdas: string): string => `'${hoja.replace(/'/g, "''")}'!${celdas}`;
 
 /** Parse a numeric string safely. */
 const num = (v: string | undefined): number => parseFloat(v ?? '0') || 0;
@@ -270,15 +279,26 @@ class GoogleSheetsDB {
           },
         }),
       );
+    }
 
-      // Write headers
+    // Hojas nuevas + hojas que ya existían pero están vacías (sin encabezado): sin la fila 1 la app,
+    // que lee desde la fila 2, no mostraría el primer lote guardado.
+    const needHeaders = [...toCreate];
+    for (const title of Object.keys(headers).filter((h) => existing.has(h))) {
+      const a1 = await withRetry(() =>
+        gapi.client.sheets.spreadsheets.values.get({ spreadsheetId: this.sid, range: rango(title, 'A1:A1') }),
+      );
+      if (!a1.result.values?.[0]?.[0]) needHeaders.push(title);
+    }
+
+    if (needHeaders.length > 0) {
       await withRetry(() =>
         gapi.client.sheets.spreadsheets.values.batchUpdate({
           spreadsheetId: this.sid,
           resource: {
             valueInputOption: 'RAW',
-            data: toCreate.map((title) => ({
-              range: `${title}!A1`,
+            data: needHeaders.map((title) => ({
+              range: rango(title, 'A1'),
               values: [headers[title]],
             })),
           },
@@ -296,7 +316,7 @@ class GoogleSheetsDB {
     const res = await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.get({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.LOTES}!A2:M`,
+        range: rango(HOJAS_SHEETS.LOTES, `A2:M`),
         valueRenderOption: 'UNFORMATTED_VALUE',
       }),
     );
@@ -357,65 +377,73 @@ class GoogleSheetsDB {
     return lote;
   }
 
+  /**
+   * Convierte un lote en las filas de las 4 hojas (acepta el modelo nuevo y el legacy).
+   * Compartido por createLote y createLotes para que ambos escriban exactamente igual.
+   */
+  private _filasDeLote(lote: Lote): { lote: string[]; animales: string[][]; gastos: string[][]; distribucion: string[][] } {
+    const id = lote.id;
+
+    const animales = lote.animales?.length
+      ? lote.animales.map(a => animalToRow({ ...a, idLote: id }))
+      : (lote.items ?? []).map(item => animalToRow({
+          id: item.id || newId(),
+          idLote: id,
+          categoriaAnimal: item.tipo_animal,
+          cantidadCabezas: item.cantidad,
+          pesoTotalKg: item.peso_total_kg ?? 0,
+          modalidadPrecio: item.modalidad === 'por_kilo' ? 'por_kg' : 'por_cabeza',
+          precioPorKg: item.precio_por_kg,
+          precioPorCabeza: item.precio_por_cabeza,
+          subtotalCOP: item.valor_total,
+        }));
+
+    const gastos = lote.gastos?.length
+      ? lote.gastos.map(g => gastoToRow({ ...g, idLote: id }))
+      : (lote.gastos_operativos ?? []).map(g => gastoToRow({
+          id: g.id || newId(),
+          idLote: id,
+          concepto: g.descripcion,
+          valorCOP: g.monto,
+        }));
+
+    const distribucion = lote.distribucion?.length
+      ? lote.distribucion.map(d => distToRow({ ...d, idLote: id }))
+      : (lote.pagos_destino ?? []).map(p => distToRow({
+          id: p.id || newId(),
+          idLote: id,
+          beneficiario: p.beneficiario,
+          concepto: p.concepto,
+          valorCOP: p.monto,
+          fechaPago: lote.fecha,
+        }));
+
+    return { lote: loteToRow(lote), animales, gastos, distribucion };
+  }
+
   async createLote(data: Omit<Lote, 'id'>): Promise<Lote> {
-    const id = newId();
-    const lote: Lote = { ...data, id } as Lote;
+    const [creado] = await this.createLotes([data]);
+    return creado;
+  }
 
-    // 1. Append lote master row
-    await this._appendRow(HOJAS_SHEETS.LOTES, loteToRow(lote));
+  /**
+   * Crea varios lotes con solo 4 llamadas a la API (una por hoja), sin importar cuántos sean.
+   * Orden: detalles primero y el lote al final, para que un fallo a medias no deje un lote
+   * visible sin sus animales. Importar 200 lotes uno por uno supera la cuota de Google (60 escrituras/min).
+   */
+  async createLotes(datos: Omit<Lote, 'id'>[]): Promise<Lote[]> {
+    if (datos.length === 0) return [];
 
-    // 2. Write animales sub-rows
-    if (lote.animales?.length) {
-      const rows = lote.animales.map(a => animalToRow({ ...a, idLote: id }));
-      await this._appendRows(HOJAS_SHEETS.ANIMALES, rows);
-    } else if (lote.items?.length) {
-      // Fallback to legacy items format
-      const rows = lote.items.map(item => animalToRow({
-        id: item.id || newId(),
-        idLote: id,
-        categoriaAnimal: item.tipo_animal,
-        cantidadCabezas: item.cantidad,
-        pesoTotalKg: item.peso_total_kg ?? 0,
-        modalidadPrecio: item.modalidad === 'por_kilo' ? 'por_kg' : 'por_cabeza',
-        precioPorKg: item.precio_por_kg,
-        precioPorCabeza: item.precio_por_cabeza,
-        subtotalCOP: item.valor_total,
-      }));
-      await this._appendRows(HOJAS_SHEETS.ANIMALES, rows);
-    }
+    const lotes: Lote[] = datos.map(d => ({ ...d, id: newId() }) as Lote);
+    const filas = lotes.map(l => this._filasDeLote(l));
 
-    // 3. Write gastos sub-rows
-    if (lote.gastos?.length) {
-      const rows = lote.gastos.map(g => gastoToRow({ ...g, idLote: id }));
-      await this._appendRows(HOJAS_SHEETS.GASTOS, rows);
-    } else if (lote.gastos_operativos?.length) {
-      const rows = lote.gastos_operativos.map(g => gastoToRow({
-        id: g.id || newId(),
-        idLote: id,
-        concepto: g.descripcion,
-        valorCOP: g.monto,
-      }));
-      await this._appendRows(HOJAS_SHEETS.GASTOS, rows);
-    }
+    await this._appendRows(HOJAS_SHEETS.ANIMALES, filas.flatMap(f => f.animales));
+    await this._appendRows(HOJAS_SHEETS.GASTOS, filas.flatMap(f => f.gastos));
+    await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, filas.flatMap(f => f.distribucion));
+    await this._appendRows(HOJAS_SHEETS.LOTES, filas.map(f => f.lote));
 
-    // 4. Write distribución sub-rows
-    if (lote.distribucion?.length) {
-      const rows = lote.distribucion.map(d => distToRow({ ...d, idLote: id }));
-      await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, rows);
-    } else if (lote.pagos_destino?.length) {
-      const rows = lote.pagos_destino.map(p => distToRow({
-        id: p.id || newId(),
-        idLote: id,
-        beneficiario: p.beneficiario,
-        concepto: p.concepto,
-        valorCOP: p.monto,
-        fechaPago: lote.fecha,
-      }));
-      await this._appendRows(HOJAS_SHEETS.DISTRIBUCION, rows);
-    }
-
-    this._invalidateLoteCache(id);
-    return lote;
+    lotes.forEach(l => this._invalidateLoteCache(l.id));
+    return lotes;
   }
 
   async updateLote(lote: Lote): Promise<void> {
@@ -428,7 +456,7 @@ class GoogleSheetsDB {
     await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.update({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.LOTES}!A${sheetRow}:M${sheetRow}`,
+        range: rango(HOJAS_SHEETS.LOTES, `A${sheetRow}:M${sheetRow}`),
         valueInputOption: 'RAW',
         resource: { values: [loteToRow(lote)] },
       }),
@@ -499,7 +527,7 @@ class GoogleSheetsDB {
     await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.clear({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.LOTES}!A${sheetRow}:M${sheetRow}`,
+        range: rango(HOJAS_SHEETS.LOTES, `A${sheetRow}:M${sheetRow}`),
       }),
     );
 
@@ -660,7 +688,7 @@ class GoogleSheetsDB {
     const res = await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.get({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.LOTES}!A2:M`,
+        range: rango(HOJAS_SHEETS.LOTES, `A2:M`),
         valueRenderOption: 'UNFORMATTED_VALUE',
       }),
     );
@@ -671,7 +699,7 @@ class GoogleSheetsDB {
     const res = await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.get({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.ANIMALES}!A2:I`,
+        range: rango(HOJAS_SHEETS.ANIMALES, `A2:I`),
         valueRenderOption: 'UNFORMATTED_VALUE',
       }),
     );
@@ -682,7 +710,7 @@ class GoogleSheetsDB {
     const res = await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.get({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.GASTOS}!A2:E`,
+        range: rango(HOJAS_SHEETS.GASTOS, `A2:E`),
         valueRenderOption: 'UNFORMATTED_VALUE',
       }),
     );
@@ -693,7 +721,7 @@ class GoogleSheetsDB {
     const res = await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.get({
         spreadsheetId: this.sid,
-        range: `${HOJAS_SHEETS.DISTRIBUCION}!A2:G`,
+        range: rango(HOJAS_SHEETS.DISTRIBUCION, `A2:G`),
         valueRenderOption: 'UNFORMATTED_VALUE',
       }),
     );
@@ -712,7 +740,7 @@ class GoogleSheetsDB {
       const res = await withRetry(() =>
         gapi.client.sheets.spreadsheets.values.get({
           spreadsheetId: this.sid,
-          range: `${sheet.name}!${sheet.cols}`,
+          range: rango(sheet.name, sheet.cols),
           valueRenderOption: 'UNFORMATTED_VALUE',
         }),
       );
@@ -723,7 +751,7 @@ class GoogleSheetsDB {
           await withRetry(() =>
             gapi.client.sheets.spreadsheets.values.clear({
               spreadsheetId: this.sid,
-              range: `${sheet.name}!A${i + 1}:${sheet.cols.split(':')[1]}${i + 1}`,
+              range: rango(sheet.name, `A${i + 1}:${sheet.cols.split(':')[1]}${i + 1}`),
             }),
           );
         }
@@ -739,7 +767,7 @@ class GoogleSheetsDB {
     const res = await withRetry(() =>
       gapi.client.sheets.spreadsheets.values.get({
         spreadsheetId: this.sid,
-        range: `${sheetName}!A:${colEnd}`,
+        range: rango(sheetName, `A:${colEnd}`),
         valueRenderOption: 'UNFORMATTED_VALUE',
       }),
     );
@@ -749,7 +777,7 @@ class GoogleSheetsDB {
         await withRetry(() =>
           gapi.client.sheets.spreadsheets.values.clear({
             spreadsheetId: this.sid,
-            range: `${sheetName}!A${i + 1}:${colEnd}${i + 1}`,
+            range: rango(sheetName, `A${i + 1}:${colEnd}${i + 1}`),
           }),
         );
         break;
@@ -774,7 +802,7 @@ class GoogleSheetsDB {
 
     await withRetry(() =>
       gapiAny.client.request({
-        path: `https://sheets.googleapis.com/v4/spreadsheets/${this.sid}/values/${encodeURIComponent(sheetName)}:append`,
+        path: `https://sheets.googleapis.com/v4/spreadsheets/${this.sid}/values/${encodeURIComponent(rango(sheetName, 'A1'))}:append`,
         method: 'POST',
         params: { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' },
         body: { values: [row] },
@@ -799,7 +827,7 @@ class GoogleSheetsDB {
 
     await withRetry(() =>
       gapiAny.client.request({
-        path: `https://sheets.googleapis.com/v4/spreadsheets/${this.sid}/values/${encodeURIComponent(sheetName)}:append`,
+        path: `https://sheets.googleapis.com/v4/spreadsheets/${this.sid}/values/${encodeURIComponent(rango(sheetName, 'A1'))}:append`,
         method: 'POST',
         params: { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' },
         body: { values: rows },

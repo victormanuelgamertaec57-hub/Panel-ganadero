@@ -49,12 +49,13 @@ export const KPICard: React.FC<KPICardProps> = ({
 }) => {
   const trendColor = trend === 'up' ? '#C9A96E' : trend === 'down' ? '#E05C5C' : 'var(--color-text-muted)';
   const [displayed, setDisplayed] = useState('0');
+  const hayNumero = /\d/.test(value);
   const animRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Animate number on mount
   useEffect(() => {
     const numMatch = value.replace(/[^\d]/g, '');
-    if (!numMatch) { setDisplayed(value); return; }
+    if (!numMatch) return; // texto sin números: se muestra tal cual (ver `mostrado` abajo)
     const target = parseInt(numMatch, 10);
     const start = Date.now();
     const duration = 700;
@@ -109,7 +110,7 @@ export const KPICard: React.FC<KPICardProps> = ({
         fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.025em',
         color: 'var(--color-text-primary)', lineHeight: 1.1, marginBottom: 6,
       }}>
-        {displayed}
+        {hayNumero ? displayed : value}
       </p>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

@@ -10,6 +10,7 @@ import {
 } from '../services/googleSheets';
 import { sheetsDB } from '../services/googleSheetsDB';
 import { cache } from '../services/cache';
+import { fijarTokenGapi } from '../services/gapiClient';
 
 // ─── Connection state machine ─────────────────────────────────────────────────
 
@@ -27,7 +28,13 @@ export const useGoogleSheets = () => {
   const [config, setConfig] = useState<GoogleSheetsConfig>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.SHEETS_CONFIG);
-      return raw ? (JSON.parse(raw) as GoogleSheetsConfig) : EMPTY_CONFIG;
+      const guardada = raw ? (JSON.parse(raw) as GoogleSheetsConfig) : EMPTY_CONFIG;
+      // Recuperar el token de esta pestaña (sessionStorage) si todavía está vigente
+      const token = sessionStorage.getItem('ganapp_token');
+      const expiry = Number(sessionStorage.getItem('ganapp_token_expiry') ?? 0);
+      return token && expiry > Date.now()
+        ? { ...guardada, accessToken: token, tokenExpiry: expiry }
+        : guardada;
     } catch {
       return EMPTY_CONFIG;
     }
@@ -59,22 +66,26 @@ export const useGoogleSheets = () => {
     setConfig(cfg);
   }, []);
 
-  // ── Restore token from sessionStorage on mount ──────────────────────────────
+  // ── Al abrir la app: reconectar con la hoja si ya había sesión ──────────────
+  // Antes la app marcaba "conectado" pero sheetsDB nunca recibía el ID de la hoja ni el token,
+  // así que tras recargar la página todo se guardaba solo en el navegador.
   useEffect(() => {
-    const token = sessionStorage.getItem('ganapp_token');
-    const expiry = Number(sessionStorage.getItem('ganapp_token_expiry') ?? 0);
-    if (token && expiry > Date.now()) {
-      setConfig(prev => {
-        if (prev.connected) setEstado('conectado');
-        return { ...prev, accessToken: token, tokenExpiry: expiry };
-      });
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!config.connected || !config.spreadsheetId || isOffline) return;
+    const token = config.accessToken;
+    const vigente = !!token && (config.tokenExpiry ?? 0) > Date.now();
+    if (!vigente || !token) return; // sin sesión de Google vigente: el usuario debe pulsar "Conectar"
 
-  // Sync estado with config.connected on mount
-  useEffect(() => {
-    if (config.connected && !isOffline) setEstado('conectado');
+    let cancelado = false;
+    sheetsDB.setSpreadsheetId(config.spreadsheetId);
+    fijarTokenGapi(token)
+      .then(() => { if (!cancelado) setEstado('conectado'); })
+      .catch(err => {
+        if (cancelado) return;
+        setError(String(err));
+        setEstado('error');
+      });
+    return () => { cancelado = true; };
+  // Solo al montar: no debe volver a ejecutarse cuando cambia el estado de conexión.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -111,6 +122,7 @@ export const useGoogleSheets = () => {
             sessionStorage.setItem('ganapp_token', token);
             sessionStorage.setItem('ganapp_token_expiry', String(expiry));
             setConfig(prev => ({ ...prev, accessToken: token, tokenExpiry: expiry }));
+            fijarTokenGapi(token).catch(e => setError(String(e)));
           },
           (err) => {
             setError(err);
@@ -223,7 +235,7 @@ export const useGoogleSheets = () => {
   ) => {
     if (!config.connected) return;
 
-    let token = config.accessToken ?? sessionStorage.getItem('ganapp_token') ?? '';
+    const token = config.accessToken ?? sessionStorage.getItem('ganapp_token') ?? '';
     const expiry = config.tokenExpiry ?? Number(sessionStorage.getItem('ganapp_token_expiry') ?? 0);
     if (!token || expiry < Date.now()) {
       requestToken('');

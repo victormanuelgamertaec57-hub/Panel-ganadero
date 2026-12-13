@@ -26,6 +26,8 @@ const ToastItem: React.FC<ToastProps> = ({ toast, onRemove }) => {
   useEffect(() => {
     const t = setTimeout(dismiss, toast.duration ?? 4000);
     return () => clearTimeout(t);
+  // Solo al montar: el temporizador no debe reiniciarse si cambian las props.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

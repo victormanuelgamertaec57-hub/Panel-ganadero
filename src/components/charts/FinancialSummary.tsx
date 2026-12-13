@@ -3,6 +3,16 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useApp } from '../../context';
 import { formatCOP, getMonthKey, monthLabel } from '../../utils/formatters';
 
+const LineTooltip = ({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '8px 12px' }}>
+      <p style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>{label}</p>
+      <p style={{ fontWeight: 600, color: '#C9A96E', fontSize: '0.875rem' }}>{formatCOP(payload[0].value)}/kg</p>
+    </div>
+  );
+};
+
 export const FinancialSummary: React.FC = () => {
   const { filteredVentas, ventas } = useApp();
 
@@ -37,16 +47,6 @@ export const FinancialSummary: React.FC = () => {
   );
 
   const axisStyle = { fontSize: 11, fill: '#555A7A', fontFamily: 'Plus Jakarta Sans' };
-
-  const LineTooltip = ({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) => {
-    if (!active || !payload?.length) return null;
-    return (
-      <div style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '8px 12px' }}>
-        <p style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>{label}</p>
-        <p style={{ fontWeight: 600, color: '#C9A96E', fontSize: '0.875rem' }}>{formatCOP(payload[0].value)}/kg</p>
-      </div>
-    );
-  };
 
   return (
     <div>
