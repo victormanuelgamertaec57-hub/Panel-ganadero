@@ -25,14 +25,52 @@ export const initGoogleAuth = (
     scope: 'https://www.googleapis.com/auth/spreadsheets',
     callback: (response: { access_token?: string; expires_in?: number; error?: string }) => {
       if (response.error || !response.access_token) {
-        onError(response.error ?? 'Error desconocido al autenticar');
+        const msg = response.error ?? 'Error desconocido al autenticar';
+        pendiente?.reject(new Error(msg));
+        pendiente = null;
+        onError(msg);
         return;
       }
       const expiry = Date.now() + ((response.expires_in ?? 3600) * 1000);
       onSuccess(response.access_token, expiry);
+      pendiente?.resolve({ token: response.access_token, expiry });
+      pendiente = null;
+    },
+    // Popup bloqueado o cerrado por el usuario: GIS no llama al callback normal en estos casos
+    error_callback: (err: { type?: string }) => {
+      const msg = err?.type === 'popup_closed'
+        ? 'Cerraste la ventana de Google antes de terminar. Inténtalo de nuevo.'
+        : err?.type === 'popup_failed_to_open'
+          ? 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes para este sitio e inténtalo de nuevo.'
+          : 'No se pudo abrir el inicio de sesión de Google.';
+      pendiente?.reject(new Error(msg));
+      pendiente = null;
     },
   });
 };
+
+let pendiente: { resolve: (v: { token: string; expiry: number }) => void; reject: (e: Error) => void } | null = null;
+
+/** Pide el token y espera la respuesta real de Google (sin adivinar con un reloj). */
+export const pedirToken = (prompt = ''): Promise<{ token: string; expiry: number }> =>
+  new Promise((resolve, reject) => {
+    if (!tokenClient) {
+      reject(new Error('Google todavía no cargó. Espera unos segundos y vuelve a intentar.'));
+      return;
+    }
+    pendiente?.reject(new Error('Se inició otra solicitud'));
+    pendiente = { resolve, reject };
+    const limite = setTimeout(() => {
+      if (pendiente?.reject === reject) {
+        pendiente = null;
+        reject(new Error('Google no respondió en 3 minutos. Inténtalo de nuevo.'));
+      }
+    }, 180_000);
+    const origRes = resolve, origRej = reject;
+    pendiente.resolve = v => { clearTimeout(limite); origRes(v); };
+    pendiente.reject = e => { clearTimeout(limite); origRej(e); };
+    tokenClient.requestAccessToken({ prompt });
+  });
 
 export const requestToken = (prompt = ''): void => {
   if (!tokenClient) return;

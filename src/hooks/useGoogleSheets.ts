@@ -4,6 +4,7 @@ import { STORAGE_KEYS } from '../constants';
 import {
   initGoogleAuth,
   requestToken,
+  pedirToken,
   revokeToken,
   getSpreadsheetInfo,
   syncAllData,
@@ -139,58 +140,40 @@ export const useGoogleSheets = () => {
   }, [clientId, isAuthReady]);
 
   // ── conectar ────────────────────────────────────────────────────────────────
-  const conectar = useCallback(async (spreadsheetId?: string) => {
+  const conectar = useCallback(async (spreadsheetId?: string): Promise<boolean> => {
     const sid = spreadsheetId ?? config.spreadsheetId;
     if (!sid) {
       const msg = 'Se requiere un spreadsheetId para conectar';
       setError(msg);
       setEstado('error');
-      return;
+      return false;
     }
     if (!clientId) {
       const msg = 'VITE_GOOGLE_CLIENT_ID no configurado. Ver README.';
       setError(msg);
       setEstado('error');
       setSync(s => ({ ...s, status: 'error', error: msg }));
-      return;
+      return false;
     }
     if (isOffline) {
       setEstado('offline');
-      return;
+      return false;
     }
 
     setEstado('conectando');
     setError(undefined);
     setSync(s => ({ ...s, status: 'syncing', error: undefined }));
 
-    requestToken('consent');
-
-    const waitForToken = (): Promise<string> =>
-      new Promise((resolve, reject) => {
-        let attempts = 0;
-        const check = setInterval(() => {
-          const token = sessionStorage.getItem('ganapp_token');
-          const expiry = Number(sessionStorage.getItem('ganapp_token_expiry') ?? 0);
-          if (token && expiry > Date.now()) {
-            clearInterval(check);
-            resolve(token);
-          }
-          if (++attempts > 60) {
-            clearInterval(check);
-            reject(new Error('Timeout de autenticación'));
-          }
-        }, 500);
-      });
-
     try {
-      const token = await waitForToken();
+      const { token, expiry } = await pedirToken('consent');
+      await fijarTokenGapi(token);
       const name = await getSpreadsheetInfo(sid, token);
       const newConfig: GoogleSheetsConfig = {
         spreadsheetId: sid,
         spreadsheetName: name,
         connected: true,
         accessToken: token,
-        tokenExpiry: Number(sessionStorage.getItem('ganapp_token_expiry') ?? 0),
+        tokenExpiry: expiry,
       };
       persistConfig(newConfig);
 
@@ -200,17 +183,19 @@ export const useGoogleSheets = () => {
 
       setEstado('conectado');
       setSync({ status: 'idle', pendingItems: 0, lastSync: undefined });
+      return true;
     } catch (err) {
-      const msg = String(err);
+      const msg = err instanceof Error ? err.message : String(err);
       setError(msg);
       setEstado('error');
       setSync(s => ({ ...s, status: 'error', error: msg }));
+      return false;
     }
   }, [clientId, config.spreadsheetId, isOffline, persistConfig]);
 
   // ── connect (alias for context.tsx compatibility) ───────────────────────────
-  const connect = useCallback(async (spreadsheetId: string) => {
-    await conectar(spreadsheetId);
+  const connect = useCallback(async (spreadsheetId: string): Promise<boolean> => {
+    return conectar(spreadsheetId);
   }, [conectar]);
 
   // ── desconectar ─────────────────────────────────────────────────────────────

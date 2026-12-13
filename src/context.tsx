@@ -368,7 +368,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ─── Sheets wrapper ───────────────────────────────────────────────────────────
 
   const connectSheets = useCallback(async (spreadsheetId: string) => {
-    await sheets.connect(spreadsheetId);
+    const ok = await sheets.connect(spreadsheetId);
+    if (!ok) { addToast('error', 'No se pudo conectar con Google Sheets'); return; }
     addToast('success', 'Conectado a Google Sheets');
     // Reload data from Sheets after connecting
     setTimeout(refreshLotes, 1000);
