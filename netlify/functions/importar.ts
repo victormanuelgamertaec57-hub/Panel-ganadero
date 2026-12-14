@@ -14,6 +14,7 @@ import {
 } from '../lib/lotes.ts'
 import { HojaGoogle, leerCuentaServicio } from '../lib/sheetsApi.ts'
 import { especificacionOpenAPI } from '../lib/openapi.ts'
+import { planificarMigracion, aplicarMigracion, detectarDisposicion } from '../lib/migracion.ts'
 
 // Sin cookies: la seguridad es la clave en el header, así que se permite llamar desde cualquier origen (agentes web).
 const CORS = {
@@ -133,6 +134,25 @@ export default async (req: Request): Promise<Response> => {
   const sinAcceso = verificarClave(req)
   if (sinAcceso) return sinAcceso
 
+  // ── Migración del formato viejo de la hoja al nuevo (POST ?accion=migrar, dryRun por defecto) ──
+  if (new URL(req.url).searchParams.get('accion') === 'migrar') {
+    let h: HojaGoogle
+    try { h = abrirHoja() } catch (e) { return json({ ok: false, error: (e as Error).message }, 503) }
+    const aplicar = new URL(req.url).searchParams.get('aplicar') === '1'
+    try {
+      const plan = await planificarMigracion(h)
+      if (plan.disposicion !== 'vieja') {
+        return json({ ok: true, migracion: false, disposicion: plan.disposicion, mensaje: plan.disposicion === 'nueva' ? 'La hoja ya tiene el formato nuevo: no hay nada que migrar.' : 'La pestaña Lotes está vacía o tiene un formato desconocido: no se toca.' })
+      }
+      if (aplicar) await aplicarMigracion(h, plan)
+      return json({
+        ok: true, migracion: true, aplicado: aplicar,
+        mensaje: aplicar ? 'Migración aplicada. Copia de seguridad en la pestaña "Lotes (respaldo)".' : 'Vista previa (nada guardado). Para aplicar: POST /api/importar?accion=migrar&aplicar=1',
+        lotes: plan.lotes, animales_a_copiar: plan.filasAnimales.length, gastos_a_copiar: plan.filasGastos.length, distribucion_a_copiar: plan.filasDistribucion.length, avisos: plan.avisos,
+      })
+    } catch (e) { return json({ ok: false, error: (e as Error).message }, 502) }
+  }
+
   // ── Cuerpo ──
   let cuerpo: unknown
   try { cuerpo = await req.json() } catch { return json({ ok: false, error: 'El cuerpo no es JSON válido.' }, 400) }
@@ -163,6 +183,8 @@ export default async (req: Request): Promise<Response> => {
   }
 
   try {
+    const disp = detectarDisposicion((await hoja.leer(HOJAS.LOTES, 'A1:Z1').catch(() => []))[0])
+    if (disp === 'vieja') return json({ ok: false, error: 'La pestaña Lotes de la hoja tiene el formato viejo. Primero ejecuta la migración: POST /api/importar?accion=migrar (vista previa) y luego &aplicar=1.' }, 409)
     if (!dryRun) await hoja.asegurarHojas(ENCABEZADOS)
 
     // Duplicados contra lo que ya hay en la hoja y dentro del mismo envío

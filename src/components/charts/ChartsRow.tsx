@@ -64,9 +64,11 @@ export const ChartsRow: React.FC = () => {
   const razonData = React.useMemo(() => {
     const map: Record<string, number> = {};
     filteredVentas.forEach(v => { map[v.razon_venta] = (map[v.razon_venta] ?? 0) + v.valor_total; });
+    // Cada lote es su propia rebanada (con su razón), así la gráfica no queda de un solo color
     filteredLotes.forEach(l => {
       const r = l.razonVenta || l.razon_venta || 'Sin razón';
-      map[r] = (map[r] ?? 0) + (l.totalBrutoCOP ?? l.total_bruto ?? 0);
+      const nombre = l.nombreLote || l.nombre_lote || 'Lote';
+      map[`${nombre} · ${r}`] = (map[`${nombre} · ${r}`] ?? 0) + (l.totalBrutoCOP ?? l.total_bruto ?? 0);
     });
     const total = Object.values(map).reduce((s, x) => s + x, 0);
     return Object.entries(map).sort((a, b) => b[1] - a[1])

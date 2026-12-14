@@ -119,4 +119,27 @@ export class HojaGoogle {
       { method: 'POST', body: JSON.stringify({ values: filas }) },
     )
   }
+
+  /** Escribe valores (reemplaza el rango). */
+  async escribir(hoja: string, celdaInicial: string, filas: string[][]): Promise<void> {
+    if (filas.length === 0) return
+    await this.llamar(
+      `/values/${encodeURIComponent(`'${hoja}'!${celdaInicial}`)}?valueInputOption=RAW`,
+      { method: 'PUT', body: JSON.stringify({ values: filas }) },
+    )
+  }
+
+  /** Vacía los valores de un rango (no borra la pestaña). */
+  async limpiar(hoja: string, rango: string): Promise<void> {
+    await this.llamar(`/values/${encodeURIComponent(`'${hoja}'!${rango}`)}:clear`, { method: 'POST', body: '{}' })
+  }
+
+  /** Crea una pestaña si no existe. */
+  async crearHojaSiFalta(titulo: string): Promise<void> {
+    if ((await this.titulos()).includes(titulo)) return
+    await this.llamar(':batchUpdate', {
+      method: 'POST',
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: titulo } } }] }),
+    })
+  }
 }

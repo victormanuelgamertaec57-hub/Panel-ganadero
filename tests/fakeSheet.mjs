@@ -125,6 +125,10 @@ export function instalarFetchFalso(hoja, spreadsheetId = 'SHEET1') {
       if (rest === '/values:batchUpdate') { for (const d of cuerpo.data) hoja.escribir(d.range, d.values); return json({}) }
       const app = /^\/values\/([^?]+):append\?/.exec(rest)
       if (app && metodo === 'POST') { hoja.agregar(decodeURIComponent(app[1]), cuerpo.values); return json({}) }
+      const clr = /^\/values\/([^?]+):clear$/.exec(rest)
+      if (clr && metodo === 'POST') { hoja.limpiar(decodeURIComponent(clr[1])); return json({}) }
+      const put = /^\/values\/([^?]+)\?valueInputOption=RAW$/.exec(rest)
+      if (put && metodo === 'PUT') { hoja.escribir(decodeURIComponent(put[1]), cuerpo.values); return json({}) }
       const get = /^\/values\/(.+)$/.exec(rest)
       if (get && metodo === 'GET') return json({ values: hoja.leer(decodeURIComponent(get[1])) })
       return json({ error: { message: `Ruta no soportada: ${metodo} ${rest}` } }, 404)
