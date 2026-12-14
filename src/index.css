@@ -551,6 +551,100 @@ select.form-input {
   .bottom-tab-bar .nav-tab:hover  { background: rgba(255,255,255,0.04); }
 }
 
+/* ─── Teléfono: rediseño (el computador no cambia) ───────────────────────── */
+.fab-wrap { display: none; }
+@media (max-width: 768px) {
+  html, body { overflow-x: hidden; max-width: 100vw; }
+  body { padding-bottom: 0; }
+
+  /* Encabezado compacto y opaco (antes se transparentaba sobre el contenido) */
+  .app-header { background: rgba(13,15,14,0.97) !important; padding-top: env(safe-area-inset-top); }
+  .header-top-row { height: 56px !important; }
+  .header-action-desktop { display: none !important; }
+  .date-range-row { margin: 0 -12px; padding: 0 12px 10px !important; }
+  .date-range-row::-webkit-scrollbar { display: none; }
+  .date-range-row > div { flex-wrap: nowrap !important; gap: 6px !important; }
+  .date-range-row button { white-space: nowrap; flex-shrink: 0; min-height: 34px; padding: 6px 14px !important; font-size: 0.8rem !important; }
+
+  /* Contenido */
+  .main-content { padding: 12px 12px calc(92px + env(safe-area-inset-bottom)) !important; }
+  .main-content > section { margin-bottom: 14px; }
+
+  /* Tarjetas de indicadores: la primera ocupa todo el ancho, el resto 2×2; nada se corta */
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .kpi-row > :first-child { grid-column: 1 / -1; }
+  .kpi-card { padding: 14px 14px !important; min-width: 0; }
+  .kpi-icon-row { margin-bottom: 8px !important; }
+  .kpi-icon-row > div { width: 32px !important; height: 32px !important; }
+  .kpi-label { font-size: 0.64rem !important; }
+  .kpi-value { font-size: clamp(1.05rem, 5.2vw, 1.35rem) !important; white-space: nowrap; }
+  .kpi-row > :first-child .kpi-value { font-size: clamp(1.6rem, 8.5vw, 2.1rem) !important; }
+  .kpi-sub { font-size: 0.7rem !important; line-height: 1.3; overflow-wrap: anywhere; }
+
+  /* Gráficas */
+  .charts-row > * { min-width: 0; }
+  .charts-row .card { padding: 16px !important; }
+  .pie-row { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
+  .pie-row .recharts-responsive-container, .pie-row > div:first-child { align-self: center; }
+  .main-content .card { min-width: 0; max-width: 100%; }
+  .main-content table:not(.cards-mobile) { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Tablas → tarjetas */
+  .cards-mobile, .cards-mobile tbody { display: block; width: 100%; }
+  .cards-mobile thead, .cards-mobile .tfoot-desktop { display: none; }
+  .cards-mobile tr {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px;
+    padding: 14px; margin: 0 0 10px; border: 1px solid var(--color-border); border-radius: 14px;
+    background: rgba(255,255,255,0.02);
+  }
+  .cards-mobile td { display: block; padding: 0 !important; border: none !important; text-align: left !important; min-width: 0; overflow-wrap: anywhere; }
+  .cards-mobile td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    font-size: 0.62rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted);
+  }
+  .cards-mobile td[data-label="Bruto"], .cards-mobile td[data-label="Gastos"], .cards-mobile td[data-label="Neto"],
+  .cards-mobile td[data-label="Valor total"], .cards-mobile td[data-label="Precio unit."] { white-space: nowrap; font-size: 0.78rem !important; }
+  .cards-mobile td[data-label="Neto"] span, .cards-mobile td[data-label="Valor total"] span { font-size: 0.82rem !important; }
+  .lote-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .lote-kpi-row > :last-child { grid-column: 1 / -1; }
+  .lote-kpi-row .card-glass { padding: 14px !important; }
+  .lote-kpi-row .card-glass p:last-child { font-size: 1.15rem !important; }
+  .cards-mobile td.c-full { grid-column: 1 / -1; }
+  .cards-mobile td.c-first { order: -1; }
+  .cards-mobile td.c-actions { border-top: 1px solid var(--color-border) !important; padding-top: 10px !important; }
+  .cards-mobile td.c-actions .btn { min-height: 40px; min-width: 44px; }
+
+  /* Ventanas emergentes: hoja a pantalla casi completa, por encima de la barra inferior */
+  .modal-overlay { z-index: 200 !important; padding: 0 !important; align-items: flex-end !important; }
+  .modal-content, .modal-content-wide {
+    background: #0d0f0e !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    max-height: 94dvh !important; height: auto; border-radius: 18px 18px 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .modal-content input, .modal-content select, .modal-content textarea,
+  .form-input, .form-select { font-size: 16px !important; } /* evita el zoom automático de iPhone */
+
+  /* Botón flotante "+" */
+  .fab-wrap { display: block; }
+  .fab-btn {
+    position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 120;
+    width: 54px; height: 54px; border-radius: 50%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #D4B47A 0%, #B8955A 60%, #8B6A4E 100%); color: #1a1410;
+    display: grid; place-items: center; box-shadow: 0 8px 22px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12) inset;
+  }
+  .fab-backdrop { position: fixed; inset: 0; z-index: 110; background: rgba(0,0,0,0.55); }
+  .fab-menu { position: fixed; right: 16px; bottom: calc(140px + env(safe-area-inset-bottom)); z-index: 120; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+  .fab-option {
+    display: flex; align-items: center; gap: 10px; padding: 12px 18px; min-height: 48px; border-radius: 26px;
+    border: 1px solid rgba(201,169,110,0.35); background: #181a19; color: var(--color-text-primary);
+    font: 600 0.92rem inherit; font-family: inherit; box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+  }
+
+  /* Barra inferior con zona segura de iPhone */
+  .bottom-tab-bar { height: calc(60px + env(safe-area-inset-bottom)) !important; padding-bottom: env(safe-area-inset-bottom); }
+  .toast-container { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
+}
+
 /* ─── Print ──────────────────────────────────────────────────────────────── */
 @media print {
   body { background: white; color: black; }

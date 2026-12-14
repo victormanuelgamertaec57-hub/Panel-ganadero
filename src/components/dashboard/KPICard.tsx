@@ -72,7 +72,7 @@ export const KPICard: React.FC<KPICardProps> = ({
   }, [value]);
 
   return (
-    <div className="card-glass" style={{ padding: '20px 22px', position: 'relative', overflow: 'hidden' }}>
+    <div className="card-glass kpi-card" style={{ padding: '20px 22px', position: 'relative', overflow: 'hidden' }}>
       {/* Background icon decoration */}
       {bgIcon && (
         <div style={{
@@ -85,7 +85,7 @@ export const KPICard: React.FC<KPICardProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
+      <div className="kpi-icon-row" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
         <div style={{
           width: 38, height: 38, borderRadius: 10,
           backgroundColor: accent ? 'rgba(76,175,130,0.2)' : 'var(--color-surface-2)',
@@ -103,10 +103,10 @@ export const KPICard: React.FC<KPICardProps> = ({
         )}
       </div>
 
-      <p style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+      <p className="kpi-label" style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
         {label}
       </p>
-      <p className="tabular animate-count-up" style={{
+      <p className="tabular animate-count-up kpi-value" style={{
         fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.025em',
         color: 'var(--color-text-primary)', lineHeight: 1.1, marginBottom: 6,
       }}>
@@ -114,7 +114,7 @@ export const KPICard: React.FC<KPICardProps> = ({
       </p>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <p style={{ fontSize: '0.75rem', color: trend !== 'neutral' ? trendColor : 'var(--color-text-muted)' }}>
+        <p className="kpi-sub" style={{ fontSize: '0.75rem', color: trend !== 'neutral' ? trendColor : 'var(--color-text-muted)' }}>
           {subtext}
         </p>
         {sparkline && sparkline.length >= 2 && (

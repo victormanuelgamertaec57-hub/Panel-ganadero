@@ -19,7 +19,24 @@ import { WifiOff, AlertTriangle, Loader2, Cloud, RefreshCw } from 'lucide-react'
 // ─── Connection Status Banner ─────────────────────────────────────────────────
 
 const ConnectionBanner: React.FC = () => {
-  const { estado, sheetsError, sheetsConfig, triggerSync } = useApp();
+  const { estado, sheetsError, sheetsConfig, triggerSync, connectSheets } = useApp();
+
+  // Sesión de Google vencida (ya estuvo conectado en este dispositivo): avisar y dejar reconectar con un toque
+  if (estado === 'idle' && sheetsConfig.connected && sheetsConfig.spreadsheetId) {
+    return (
+      <div style={{
+        padding: '10px 16px', background: 'rgba(234,179,8,0.08)', borderBottom: '1px solid rgba(234,179,8,0.3)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap',
+        color: '#eab308', fontSize: '0.82rem', fontWeight: 500, textAlign: 'center',
+      }}>
+        <span>🔒 La sesión de Google venció. Reconecta para ver tus datos reales.</span>
+        <button onClick={() => connectSheets(sheetsConfig.spreadsheetId)} className="btn btn-ghost"
+          style={{ padding: '6px 14px', fontSize: '0.8rem', color: '#eab308', border: '1px solid rgba(234,179,8,0.4)', minHeight: 36 }}>
+          <RefreshCw size={12} style={{ marginRight: 4 }} /> Reconectar
+        </button>
+      </div>
+    );
+  }
 
   // Only show banner in certain states
   if (estado === 'conectado' || estado === 'idle') return null;

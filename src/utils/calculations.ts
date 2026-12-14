@@ -40,7 +40,7 @@ export const calcSaldoLibre = (lote: Lote): number =>
   lote.total_neto - calcTotalDistribuido(lote.pagos_destino);
 
 export const calcTotalCabezas = (lote: Lote): number =>
-  lote.items.reduce((s, i) => s + i.cantidad, 0);
+  (lote.items ?? []).reduce((s, i) => s + i.cantidad, 0) || lote.totalCabezas || 0;
 
 export const filterByDateRange = (
   items: VentaAnimal[],

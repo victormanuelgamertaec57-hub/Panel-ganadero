@@ -63,7 +63,7 @@ export const LoteTable: React.FC<LoteTableProps> = ({ onEdit }) => {
         ) : (
           <>
             <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
+              <table className="data-table cards-mobile">
                 <thead>
                   <tr>
                     <th>Fecha</th>
@@ -79,10 +79,10 @@ export const LoteTable: React.FC<LoteTableProps> = ({ onEdit }) => {
                 <tbody>
                   {pageData.map(lote => (
                     <tr key={lote.id}>
-                      <td style={{ whiteSpace: 'nowrap', color: 'var(--color-text-secondary)', fontSize: '0.82rem' }}>
+                      <td data-label="Fecha" style={{ whiteSpace: 'nowrap', color: 'var(--color-text-secondary)', fontSize: '0.82rem' }}>
                         {formatDate(lote.fecha)}
                       </td>
-                      <td>
+                      <td className="c-full c-first">
                         <div>
                           <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{lote.nombre_lote}</span>
                           {lote.descripcion && (
@@ -92,22 +92,22 @@ export const LoteTable: React.FC<LoteTableProps> = ({ onEdit }) => {
                           )}
                         </div>
                       </td>
-                      <td><Badge label={lote.razon_venta} colorMap={RAZON_COLORS} /></td>
-                      <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem' }}>
+                      <td data-label="Razón"><Badge label={lote.razon_venta} colorMap={RAZON_COLORS} /></td>
+                      <td data-label="Cabezas" style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem' }}>
                         {calcTotalCabezas(lote)}
                       </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
+                      <td data-label="Bruto" style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
                         {formatCOP(lote.total_bruto)}
                       </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem', color: '#D4614A' }}>
+                      <td data-label="Gastos" style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem', color: '#D4614A' }}>
                         {lote.total_gastos > 0 ? formatCOP(lote.total_gastos) : <span style={{ color: 'var(--color-text-muted)' }}>—</span>}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td data-label="Neto" style={{ textAlign: 'right' }}>
                         <span style={{ fontWeight: 700, color: '#C9A96E', fontFamily: 'JetBrains Mono', fontSize: '0.9rem' }}>
                           {formatCOP(lote.total_neto)}
                         </span>
                       </td>
-                      <td>
+                      <td className="c-full c-actions">
                         <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                           <button className="btn btn-ghost" onClick={() => setDetailLote(lote)} title="Ver detalle" style={{ padding: '6px 8px' }}><Eye size={15} /></button>
                           <button className="btn btn-ghost" onClick={() => onEdit(lote)} title="Editar" style={{ padding: '6px 8px' }}><Pencil size={15} /></button>
@@ -117,7 +117,7 @@ export const LoteTable: React.FC<LoteTableProps> = ({ onEdit }) => {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
+                <tfoot className="tfoot-desktop">
                   <tr style={{ backgroundColor: 'var(--color-surface-2)' }}>
                     <td colSpan={4} style={{ padding: '10px 14px', fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
                       Total ({lotes.length} lotes)

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlusCircle, RefreshCw, Wifi, WifiOff, Clock, LayoutDashboard, Package, ClipboardList, BarChart2, Settings, Upload } from 'lucide-react';
+import { PlusCircle, X, Beef, Tag, RefreshCw, Wifi, WifiOff, Clock, LayoutDashboard, Package, ClipboardList, BarChart2, Settings, Upload } from 'lucide-react';
 import type { TabId } from '../../types';
 import { useApp } from '../../context';
 import { formatRelativeTime, todayISO } from '../../utils/formatters';
@@ -47,6 +47,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVenta, onNewLote }) => {
   const { dateRange, setDateRangePreset, setCustomDateRange, sync, triggerSync, estado } = useApp();
+  const [fabAbierto, setFabAbierto] = React.useState(false);
 
   const handlePreset = (preset: DateRangePreset) => {
     if (preset !== 'custom') setDateRangePreset(preset);
@@ -60,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
 
   return (
     <>
-      <header style={{
+      <header className="app-header" style={{
         background: 'rgba(13,15,14,0.88)',
         backdropFilter: 'blur(20px) saturate(140%)',
         WebkitBackdropFilter: 'blur(20px) saturate(140%)',
@@ -69,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
       }}>
         <div className="header-inner" style={{ maxWidth: 1400, margin: '0 auto', padding: '0 24px' }}>
           {/* Top row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68 }}>
+          <div className="header-top-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68 }}>
             {/* Logo */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
               <BrandMark />
@@ -116,7 +117,10 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
                 fontSize: '0.72rem', color: 'var(--color-text-muted)',
                 cursor: syncOk ? 'pointer' : 'default',
               }}
-                onClick={() => syncOk && triggerSync()}
+                onClick={() => {
+                  if (syncOk) triggerSync();
+                  else if (!syncing && window.matchMedia('(max-width: 768px)').matches) onTabChange('configuracion');
+                }}
                 title={sync.error ?? (syncOk ? 'Sincronizado' : 'Sin conexión a Sheets')}
               >
                 <span className={`sync-dot ${syncErr ? 'sync-dot-red' : (syncing || pending) ? 'sync-dot-amber' : syncOk ? 'sync-dot-green' : ''}`}
@@ -145,12 +149,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
                 )}
               </div>
 
-              <button className="btn btn-secondary" onClick={onNewVenta} style={{ gap: 6, padding: '8px 14px', fontSize: '0.82rem' }}>
+              <button className="btn btn-secondary header-action-desktop" onClick={onNewVenta} style={{ gap: 6, padding: '8px 14px', fontSize: '0.82rem' }}>
                 <PlusCircle size={14} />
                 <span className="header-action-btn-text">Nueva Venta</span>
               </button>
 
-              <button className="btn btn-amber" onClick={onNewLote} style={{ gap: 6, padding: '8px 14px', fontSize: '0.82rem' }}>
+              <button className="btn btn-amber header-action-desktop" onClick={onNewLote} style={{ gap: 6, padding: '8px 14px', fontSize: '0.82rem' }}>
                 <PlusCircle size={14} />
                 <span className="header-action-btn-text">Nuevo Lote</span>
               </button>
@@ -193,6 +197,24 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange, onNewVen
           )}
         </div>
       </header>
+
+      {/* Botón flotante "+" — solo teléfono */}
+      <div className="fab-wrap">
+        {fabAbierto && <div className="fab-backdrop" onClick={() => setFabAbierto(false)} />}
+        {fabAbierto && (
+          <div className="fab-menu">
+            <button className="fab-option" onClick={() => { setFabAbierto(false); onNewLote(); }}>
+              <Beef size={18} /> Nuevo lote
+            </button>
+            <button className="fab-option" onClick={() => { setFabAbierto(false); onNewVenta(); }}>
+              <Tag size={18} /> Nueva venta
+            </button>
+          </div>
+        )}
+        <button className="fab-btn" aria-label={fabAbierto ? 'Cerrar' : 'Agregar'} onClick={() => setFabAbierto(v => !v)}>
+          {fabAbierto ? <X size={24} /> : <PlusCircle size={26} />}
+        </button>
+      </div>
 
       {/* Bottom tab bar — mobile only */}
       <nav className="bottom-tab-bar">

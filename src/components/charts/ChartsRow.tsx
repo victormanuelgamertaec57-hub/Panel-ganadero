@@ -109,7 +109,7 @@ export const ChartsRow: React.FC = () => {
       <div className="card" style={{ padding: 20 }}>
         <h3 style={cardTitle}>Razón de venta</h3>
         {razonData.length === 0 ? <Empty msg="Sin datos en el período" /> : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="pie-row" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <ResponsiveContainer width={155} height={155}>
               <PieChart>
                 <Pie data={razonData} cx="50%" cy="50%" innerRadius={42} outerRadius={68} paddingAngle={2} dataKey="value">
@@ -126,7 +126,7 @@ export const ChartsRow: React.FC = () => {
       <div className="card" style={{ padding: 20 }}>
         <h3 style={cardTitle}>Destino del dinero</h3>
         {destinoData.length === 0 ? <Empty msg="Sin datos en el período" /> : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="pie-row" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <ResponsiveContainer width={155} height={155}>
               <PieChart>
                 <Pie data={destinoData} cx="50%" cy="50%" innerRadius={42} outerRadius={68} paddingAngle={2} dataKey="value">

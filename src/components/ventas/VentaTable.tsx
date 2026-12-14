@@ -126,7 +126,7 @@ export const VentaTable: React.FC<VentaTableProps> = ({ onEdit }) => {
             <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>No hay ventas que coincidan con los filtros.</p>
           </div>
         ) : (
-          <table className="data-table">
+          <table className="data-table cards-mobile">
             <thead>
               <tr>
                 {th('Fecha', 'fecha')}
@@ -143,33 +143,33 @@ export const VentaTable: React.FC<VentaTableProps> = ({ onEdit }) => {
             <tbody>
               {pageData.map(v => (
                 <tr key={v.id}>
-                  <td style={{ whiteSpace: 'nowrap', color: 'var(--color-text-secondary)', fontSize: '0.82rem' }}>{formatDate(v.fecha)}</td>
-                  <td>
+                  <td data-label="Fecha" style={{ whiteSpace: 'nowrap', color: 'var(--color-text-secondary)', fontSize: '0.82rem' }}>{formatDate(v.fecha)}</td>
+                  <td className="c-full c-first">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                       <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{v.nombre_o_identificador}</span>
                       <Badge label={v.tipo_animal} colorMap={TIPO_ANIMAL_COLORS} />
                     </div>
                   </td>
-                  <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem' }}>{v.peso_kg.toLocaleString('es-CO')} kg</td>
-                  <td>
+                  <td data-label="Peso" style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.82rem' }}>{v.peso_kg.toLocaleString('es-CO')} kg</td>
+                  <td data-label="Modalidad">
                     <span className="badge" style={{ backgroundColor: v.modalidad_venta === 'por_kilo' ? '#0d1e35' : '#1e0d2d', color: v.modalidad_venta === 'por_kilo' ? '#60a5fa' : '#c084fc' }}>
                       {v.modalidad_venta === 'por_kilo' ? 'Por kilo' : 'Por cabeza'}
                     </span>
                   </td>
-                  <td style={{ fontFamily: 'JetBrains Mono', fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
+                  <td data-label="Precio unit." style={{ fontFamily: 'JetBrains Mono', fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
                     {v.modalidad_venta === 'por_kilo' ? formatCOP(v.precio_por_kg ?? 0) + '/kg' : formatCOP(v.precio_por_cabeza ?? 0)}
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td data-label="Valor total" style={{ textAlign: 'right' }}>
                     <span className="mono tabular" style={{ fontWeight: 700, color: '#C9A96E', fontSize: '0.9rem' }}>{formatCOP(v.valor_total)}</span>
                   </td>
-                  <td>
+                  <td data-label="Razón">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                       <Badge label={v.razon_venta} colorMap={RAZON_COLORS} />
                       {v.razon_detalle && <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }} title={v.razon_detalle}>{v.razon_detalle.length > 22 ? v.razon_detalle.slice(0, 22) + '…' : v.razon_detalle}</span>}
                     </div>
                   </td>
-                  <td><Badge label={v.destino_dinero} colorMap={DESTINO_COLORS} /></td>
-                  <td>
+                  <td data-label="Destino"><Badge label={v.destino_dinero} colorMap={DESTINO_COLORS} /></td>
+                  <td className="c-full c-actions">
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                       <button className="btn btn-ghost" onClick={() => onEdit(v)} title="Editar" style={{ padding: '6px 8px' }}><Pencil size={15} /></button>
                       <button className="btn btn-danger" onClick={() => setDeleteTarget(v)} title="Eliminar" style={{ padding: '6px 8px' }}><Trash2 size={15} /></button>
@@ -178,7 +178,7 @@ export const VentaTable: React.FC<VentaTableProps> = ({ onEdit }) => {
                 </tr>
               ))}
             </tbody>
-            <tfoot>
+            <tfoot className="tfoot-desktop">
               <tr style={{ backgroundColor: 'var(--color-surface-2)' }}>
                 <td colSpan={2} style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 600, padding: '10px 14px' }}>Subtotal ({filtered.length})</td>
                 <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '0.78rem', color: 'var(--color-text-secondary)', padding: '10px 14px' }}>{subtotalPeso.toLocaleString('es-CO')} kg</td>

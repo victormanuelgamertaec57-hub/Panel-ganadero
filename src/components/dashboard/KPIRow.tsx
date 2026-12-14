@@ -16,10 +16,14 @@ const getPreviousPeriod = (from: string, to: string) => {
   return { from: prevFrom.toISOString().split('T')[0], to: prevTo.toISOString().split('T')[0] };
 };
 
+// Cabezas y kilos: usa el total del lote; si no lo trae (lotes guardados con el formato anterior), súmalos de sus animales
+const cabezasDe = (l: Lote): number =>
+  l.totalCabezas || (l.animales ?? []).reduce((s, a) => s + a.cantidadCabezas, 0) || (l.items ?? []).reduce((s, i) => s + i.cantidad, 0);
+
 const sumaLotes = (ls: Lote[]) => ({
   bruto:  ls.reduce((s, l) => s + (l.totalBrutoCOP ?? l.total_bruto ?? 0), 0),
   neto:   ls.reduce((s, l) => s + (l.totalNetoCOP ?? l.total_neto ?? 0), 0),
-  cabezas: ls.reduce((s, l) => s + (l.totalCabezas ?? 0), 0),
+  cabezas: ls.reduce((s, l) => s + cabezasDe(l), 0),
   kg:     ls.reduce((s, l) => s + (l.pesoTotalKg ?? 0), 0),
 });
 
@@ -44,8 +48,10 @@ export const KPIRow: React.FC = () => {
 
   // Precio por kilo: lotes con peso (promedio ponderado) + ventas individuales por kilo
   const porKilo = filteredVentas.filter(v => v.modalidad_venta === 'por_kilo' && v.precio_por_kg);
-  const lotesConKg = filteredLotes.filter(l => (l.pesoTotalKg ?? 0) > 0);
-  const kgLotes = lotesConKg.reduce((s, l) => s + (l.pesoTotalKg ?? 0), 0);
+  const kgDe = (l: Lote): number =>
+    l.pesoTotalKg || (l.animales ?? []).reduce((s, a) => s + a.pesoTotalKg, 0) || (l.items ?? []).reduce((s, i) => s + (i.peso_total_kg ?? 0), 0);
+  const lotesConKg = filteredLotes.filter(l => kgDe(l) > 0);
+  const kgLotes = lotesConKg.reduce((s, l) => s + kgDe(l), 0);
   const brutoLotesKg = lotesConKg.reduce((s, l) => s + (l.totalBrutoCOP ?? l.total_bruto ?? 0), 0);
   const avgKg = kgLotes > 0 ? brutoLotesKg / kgLotes
     : porKilo.length > 0 ? porKilo.reduce((s, v) => s + (v.precio_por_kg ?? 0), 0) / porKilo.length : 0;

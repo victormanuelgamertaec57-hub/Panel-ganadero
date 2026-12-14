@@ -124,13 +124,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const cachedLotes = loadFromLocalStorage<Lote[]>(CACHE_LOTES_KEY);
       const cachedVentas = loadFromLocalStorage<VentaAnimal[]>(CACHE_VENTAS_KEY);
 
-      if (cachedLotes && cachedLotes.length > 0) {
-        setLotes(cachedLotes);
-      } else {
-        // Seed with sample data for first-time use
-        setLotes(SAMPLE_LOTES);
-        cacheToLocalStorage(CACHE_LOTES_KEY, SAMPLE_LOTES);
-      }
+      // Los lotes de ejemplo de las primeras versiones ya no se muestran: confundían con datos reales
+      const nombresEjemplo = new Set(SAMPLE_LOTES.map(l => l.nombre_lote));
+      const reales = (cachedLotes ?? []).filter(l => !nombresEjemplo.has(l.nombre_lote));
+      if (reales.length !== (cachedLotes ?? []).length) cacheToLocalStorage(CACHE_LOTES_KEY, reales);
+      setLotes(reales);
 
       if (cachedVentas) {
         setVentas(cachedVentas);
